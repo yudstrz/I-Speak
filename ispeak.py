@@ -798,16 +798,11 @@ def predict_all_subconstructs_and_cefr(data, loaded_models):
                 predictions[sub_name] = 0
                 subconstruct_scores.append(0)
         
-        # Step 2: Extract 39 numerical features
-        numerical_features = extract_features_from_data(data)
-        
-        # Step 3: Combine into 46-feature array (39 numerical + 7 subconstruct scores)
-        final_features = np.concatenate([numerical_features, subconstruct_scores])
-        
-        # Step 4: Predict CEFR using the 46-feature array
+        # Step 2: Predict CEFR using ONLY the 7 subconstruct scores
         if "CEFR" in loaded_models:
             try:
-                X_cefr = final_features.reshape(1, -1)
+                # Convert subconstruct scores to numpy array (shape: 1x7)
+                X_cefr = np.array(subconstruct_scores).reshape(1, -1)
                 model_cefr = loaded_models["CEFR"]
                 y_cefr = model_cefr.predict(X_cefr)
                 predictions["CEFR"] = int(y_cefr[0])
@@ -817,13 +812,14 @@ def predict_all_subconstructs_and_cefr(data, loaded_models):
         else:
             predictions["CEFR"] = 0
         
-        return predictions, final_features
+        # Return subconstruct scores as the feature array (for display purposes)
+        return predictions, np.array(subconstruct_scores)
         
     except Exception as e:
         st.error(f"Error in prediction pipeline: {e}")
         # Return default values
         default_predictions = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
-        default_features = np.zeros(46)
+        default_features = np.zeros(7)
         return default_predictions, default_features
 
 def build_comprehensive_feature_dict(uploaded_file, original_text, duration, mfcc_sim, 
