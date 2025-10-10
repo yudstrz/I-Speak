@@ -1080,24 +1080,34 @@ def main():
                     # Layout kolom
                     col1, col2 = st.columns([2, 1])
 
-                    with col1:
-                        st.subheader("🎯 Prediction Scores")
-                        
-                        if loaded_models:
-                            # Buat list untuk data prediksi
-                            pred_data = []
-                            for subconstruct, score in predictions.items():
-                                # Mapping semua skor ke CEFR Level
-                                cefr_level = CEFR_MAPPING.get(score, "Unknown")
-                                
-                                pred_data.append({
-                                    'Subconstruct': subconstruct,
-                                    'Score': score,
-                                    'CEFR Level': cefr_level
-                                })
-                            
-                            # Buat DataFrame
-                            pred_df = pd.DataFrame(pred_data)
+                   with col1:
+    st.subheader("🎯 Prediction Scores")
+    
+    if loaded_models:
+        # Buat list untuk data prediksi dengan validasi
+        pred_data = []
+        for subconstruct, score in predictions.items():
+            # Validasi tipe data score
+            if isinstance(score, (int, float)):
+                score_value = int(score)
+                cefr_level = CEFR_MAPPING.get(score_value, "Unknown")
+            else:
+                score_value = 0
+                cefr_level = "N/A"
+            
+            pred_data.append({
+                'Subconstruct': subconstruct,
+                'Score': score_value,
+                'CEFR Level': cefr_level
+            })
+        
+        # Buat DataFrame dengan penanganan error
+        try:
+            pred_df = pd.DataFrame(pred_data)
+            st.dataframe(pred_df, use_container_width=True)
+        except Exception as e:
+            st.error(f"Error creating prediction table: {e}")
+            st.json(predictions)  # Tampilkan sebagai JSON fallback
                             
                             # Tampilkan tabel
                             st.dataframe(pred_df, use_container_width=True)
