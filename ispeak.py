@@ -1076,58 +1076,56 @@ def main():
                     
                     # === DISPLAY RESULTS ===
                     st.header("📊 Analysis Results")
-
+                    
                     # Layout kolom
                     col1, col2 = st.columns([2, 1])
-
-                   with col1:
-    st.subheader("🎯 Prediction Scores")
-    
-    if loaded_models:
-        # Buat list untuk data prediksi dengan validasi
-        pred_data = []
-        for subconstruct, score in predictions.items():
-            # Validasi tipe data score
-            if isinstance(score, (int, float)):
-                score_value = int(score)
-                cefr_level = CEFR_MAPPING.get(score_value, "Unknown")
-            else:
-                score_value = 0
-                cefr_level = "N/A"
-            
-            pred_data.append({
-                'Subconstruct': subconstruct,
-                'Score': score_value,
-                'CEFR Level': cefr_level
-            })
-        
-        # Buat DataFrame dengan penanganan error
-        try:
-            pred_df = pd.DataFrame(pred_data)
-            st.dataframe(pred_df, use_container_width=True)
-        except Exception as e:
-            st.error(f"Error creating prediction table: {e}")
-            st.json(predictions)  # Tampilkan sebagai JSON fallback
-                            
-                            # Tampilkan tabel
-                            st.dataframe(pred_df, use_container_width=True)
-                            
-                            # Highlight CEFR result
-                            cefr_score = predictions.get("CEFR", 0)
-                            cefr_level = CEFR_MAPPING.get(cefr_score, "Unknown")
-                            st.success(f"🎖️ **Final CEFR Assessment: {cefr_level}** (Score: {cefr_score})")
-                            
-                            # Bar chart of predictions (numeric only)
-                            numeric_predictions = {k: v for k, v in predictions.items() if isinstance(v, (int, float))}
-                            if numeric_predictions:
-                                pred_chart_df = pd.DataFrame({
-                                    'Subconstruct': list(numeric_predictions.keys()),
-                                    'Score': list(numeric_predictions.values())
+                    
+                    with col1:
+                        st.subheader("🎯 Prediction Scores")
+                        
+                        if loaded_models:
+                            # Buat list untuk data prediksi dengan validasi
+                            pred_data = []
+                            for subconstruct, score in predictions.items():
+                                # Validasi tipe data score
+                                if isinstance(score, (int, float)):
+                                    score_value = int(score)
+                                    cefr_level = CEFR_MAPPING.get(score_value, "Unknown")
+                                else:
+                                    score_value = 0
+                                    cefr_level = "N/A"
+                                
+                                pred_data.append({
+                                    'Subconstruct': subconstruct,
+                                    'Score': score_value,
+                                    'CEFR Level': cefr_level
                                 })
-                                st.bar_chart(pred_chart_df.set_index('Subconstruct'))
+                            
+                            # Buat DataFrame dengan penanganan error
+                            try:
+                                pred_df = pd.DataFrame(pred_data)
+                                st.dataframe(pred_df, use_container_width=True)
+                                
+                                # Highlight CEFR result
+                                cefr_score = predictions.get("CEFR", 0)
+                                if isinstance(cefr_score, (int, float)):
+                                    cefr_level = CEFR_MAPPING.get(int(cefr_score), "Unknown")
+                                    st.success(f"🎖️ **Final CEFR Assessment: {cefr_level}** (Score: {cefr_score})")
+                                
+                                # Bar chart of predictions (numeric only)
+                                numeric_predictions = {k: v for k, v in predictions.items() if isinstance(v, (int, float))}
+                                if numeric_predictions:
+                                    pred_chart_df = pd.DataFrame({
+                                        'Subconstruct': list(numeric_predictions.keys()),
+                                        'Score': list(numeric_predictions.values())
+                                    })
+                                    st.bar_chart(pred_chart_df.set_index('Subconstruct'))
+                                    
+                            except Exception as e:
+                                st.error(f"Error creating prediction table: {e}")
+                                st.json(predictions)  # Tampilkan sebagai JSON fallback
                         else:
                             st.info("Prediction models not available. Showing feature extraction results only.")
-
                     
                     with col2:
                         st.subheader("📈 Key Metrics")
@@ -1149,19 +1147,25 @@ def main():
                         
                         with col_feat1:
                             st.write("**Numerical Features (39):**")
-                            numerical_df = pd.DataFrame({
-                                'Feature': NUMERICAL_FEATURES_ORDER,
-                                'Value': final_feature_array[:39]
-                            })
-                            st.dataframe(numerical_df, height=400)
+                            try:
+                                numerical_df = pd.DataFrame({
+                                    'Feature': NUMERICAL_FEATURES_ORDER,
+                                    'Value': final_feature_array[:39]
+                                })
+                                st.dataframe(numerical_df, height=400)
+                            except Exception as e:
+                                st.error(f"Error displaying numerical features: {e}")
                         
                         with col_feat2:
                             st.write("**Subconstruct Scores (7):**")
-                            subconstruct_df = pd.DataFrame({
-                                'Subconstruct': list(SUBCONSTRUCTS.keys()),
-                                'Score': final_feature_array[39:46]
-                            })
-                            st.dataframe(subconstruct_df)
+                            try:
+                                subconstruct_df = pd.DataFrame({
+                                    'Subconstruct': list(SUBCONSTRUCTS.keys()),
+                                    'Score': final_feature_array[39:46] if len(final_feature_array) >= 46 else [0]*7
+                                })
+                                st.dataframe(subconstruct_df)
+                            except Exception as e:
+                                st.error(f"Error displaying subconstruct scores: {e}")
                     
                     # Detailed feature breakdown
                     st.subheader("🔍 Detailed Feature Analysis")
@@ -1239,7 +1243,7 @@ def main():
                         st.write("**Accuracy Features:**")
                         accuracy_data = {k: data[k] for k in SUBCONSTRUCTS["Accuracy"]}
                         st.json(accuracy_data)
-                    
+    
                     # Download results
                     st.subheader("💾 Download Results")
                     
