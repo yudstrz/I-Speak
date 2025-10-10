@@ -1140,32 +1140,60 @@ def main():
                     st.subheader("🔢 Feature Array (Length: 46)")
                     
                     if loaded_models:
-                        # Display the 46-feature array
-                        feature_labels = NUMERICAL_FEATURES_ORDER + list(SUBCONSTRUCTS.keys())
-                        
-                        col_feat1, col_feat2 = st.columns(2)
-                        
-                        with col_feat1:
-                            st.write("**Numerical Features (39):**")
-                            try:
-                                numerical_df = pd.DataFrame({
-                                    'Feature': NUMERICAL_FEATURES_ORDER,
-                                    'Value': final_feature_array[:39]
-                                })
-                                st.dataframe(numerical_df, height=400)
-                            except Exception as e:
-                                st.error(f"Error displaying numerical features: {e}")
-                        
-                        with col_feat2:
-                            st.write("**Subconstruct Scores (7):**")
-                            try:
-                                subconstruct_df = pd.DataFrame({
-                                    'Subconstruct': list(SUBCONSTRUCTS.keys()),
-                                    'Score': final_feature_array[39:46] if len(final_feature_array) >= 46 else [0]*7
-                                })
-                                st.dataframe(subconstruct_df)
-                            except Exception as e:
-                                st.error(f"Error displaying subconstruct scores: {e}")
+                        try:
+                            # Gabungkan 39 numerical features + 7 subconstruct scores
+                            all_feature_names = NUMERICAL_FEATURES_ORDER + list(SUBCONSTRUCTS.keys())
+                            
+                            # Pastikan final_feature_array punya 46 elemen
+                            if len(final_feature_array) < 46:
+                                # Padding dengan 0 jika kurang
+                                padded_array = np.pad(final_feature_array, (0, 46 - len(final_feature_array)), 'constant')
+                            else:
+                                padded_array = final_feature_array[:46]
+                            
+                            # Buat DataFrame lengkap 46 features
+                            complete_feature_df = pd.DataFrame({
+                                'No': range(1, 47),
+                                'Feature Name': all_feature_names,
+                                'Value': padded_array,
+                                'Type': ['Numerical']*39 + ['Subconstruct']*7
+                            })
+                            
+                            # Tampilkan dalam 2 kolom
+                            col_feat1, col_feat2 = st.columns(2)
+                            
+                            with col_feat1:
+                                st.write("**Features 1-23:**")
+                                st.dataframe(complete_feature_df.iloc[:23], height=600, use_container_width=True)
+                            
+                            with col_feat2:
+                                st.write("**Features 24-46:**")
+                                st.dataframe(complete_feature_df.iloc[23:46], height=600, use_container_width=True)
+                            
+                            # Tampilkan summary
+                            st.info(f"✅ Total Features: {len(complete_feature_df)} | Numerical: 39 | Subconstruct Scores: 7")
+                            
+                            # Download feature array as CSV
+                            csv_features = complete_feature_df.to_csv(index=False)
+                            st.download_button(
+                                label="📥 Download Feature Array (CSV)",
+                                data=csv_features,
+                                file_name=f"feature_array_{uploaded_file.name}_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                                mime="text/csv"
+                            )
+                            
+                        except Exception as e:
+                            st.error(f"Error displaying feature array: {e}")
+                            st.write("**Debug Info:**")
+                            st.write(f"- final_feature_array length: {len(final_feature_array)}")
+                            st.write(f"- Expected feature names: {len(all_feature_names)}")
+                            st.json({
+                                "numerical_features": NUMERICAL_FEATURES_ORDER,
+                                "subconstruct_names": list(SUBCONSTRUCTS.keys()),
+                                "array_values": final_feature_array.tolist()
+                            })
+                    else:
+                        st.warning("⚠️ Feature array requires loaded models for subconstruct score calculation")
                     
                     # Detailed feature breakdown
                     st.subheader("🔍 Detailed Feature Analysis")
