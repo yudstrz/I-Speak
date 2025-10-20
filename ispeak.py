@@ -822,65 +822,84 @@ def predict_all_subconstructs_and_cefr(data, loaded_models):
         default_features = np.zeros(7)
         return default_predictions, default_features
 
-def build_comprehensive_feature_dict(uploaded_file, original_text, duration, mfcc_sim, 
+def build_comprehensive_feature_dict(uploaded_file, original_text, duration, mfcc_sim,
                                     coherence, pause_freq, token_count, type_count, ttr,
-                                    pitch_range, articulation, mlr, prosody, wpm, wps, 
+                                    pitch_range, articulation, mlr, prosody, wpm, wps,
                                     total_words, flu, sim, err_count, found_idioms,
                                     cefr_counts, bundles, syn_count, avg_depth, max_depth):
-    """Build comprehensive feature dictionary with all 39 numerical features"""
+    """
+    Build comprehensive feature dictionary with all 42 columns:
+    - Metadata: 3
+    - Numerical features: 39 (No 4–42)
+    - Additional display data
+    Sesuai urutan dan nama kolom pada tabel.
+    """
     data = {
-        # Basic info (non-numerical)
-        "Filename": uploaded_file.name,
+        # === METADATA (No 1–3) ===
+        "Sample code": uploaded_file.name.split('.')[0] if '.' in uploaded_file.name else uploaded_file.name,
+        "link": "N/A",  # Bisa diganti jika ada URL manual
         "Transkrip": original_text,
-        
-        # 39 Numerical features (in exact order for model)
-        "Durasi (s)": float(duration),
-        "MFCC (%)": float(mfcc_sim),
-        "Semantic Coherence (%)": float(coherence),
-        "Pause Freq": int(pause_freq),
-        "Token Count": int(token_count),
-        "Type Count": int(type_count),
-        "TTR": float(ttr),
-        "Pitch Range (Hz)": float(pitch_range),
-        "Articulation Rate": float(articulation),
-        "MLR": float(mlr),
-        "Mean Pitch": float(prosody['mean_pitch']),
-        "Stdev Pitch": float(prosody['stdev_pitch']),
-        "Mean Energy": float(prosody['mean_energy']),
-        "Stdev Energy": float(prosody['stdev_energy']),
-        "Num Prominences": int(prosody['num_prominences']),
-        "Prominence Dist Mean": float(prosody['mean_distance_between_prominence']),
-        "Prominence Dist Std": float(prosody['std_distance_between_prominence']),
-        "WPM": float(wpm),
-        "WPS": float(wps),
-        "Total Words": int(total_words),
-        "Linking Count": int(flu['linking_count']),
-        "Discourse Count": int(flu['discourse_count']),
-        "Filled Pauses": int(flu['filled_count']),
-        "Topic Similarity (%)": float(sim),
-        "Grammar Errors": int(err_count),
-        "Idioms Found": int(len(found_idioms)),
-        "CEFR A1": int(cefr_counts.get("A1", 0)),
-        "CEFR A2": int(cefr_counts.get("A2", 0)),
-        "CEFR B1": int(cefr_counts.get("B1", 0)),
-        "CEFR B2": int(cefr_counts.get("B2", 0)),
-        "CEFR C1": int(cefr_counts.get("C1", 0)),
-        "CEFR C2": int(cefr_counts.get("C2", 0)),
-        "CEFR UNKNOWN": int(cefr_counts.get("UNKNOWN", 0)),
-        "Bigram Count": int(bundles['bigram_count']),
-        "Trigram Count": int(bundles['trigram_count']),
-        "Fourgram Count": int(bundles['fourgram_count']),
-        "Synonym Variations": int(syn_count),
-        "Avg Tree Depth": float(avg_depth),
-        "Max Tree Depth": float(max_depth),
-        
-        # Additional derived data for display
+
+        # === FLUENCY (No 4, 13, 21, 22, 23, 26) ===
+        "Durasi (s)": float(duration),  # No 4
+        "MLR": float(mlr),  # No 13
+        "WPM": float(wpm),  # No 21
+        "WPS": float(wps),  # No 22
+        "Total Words": int(total_words),  # No 23
+        "Filled Pauses": int(flu.get('filled_count', 0)),  # No 26
+
+        # === PRONUNCIATION (No 5, 11, 12) ===
+        "MFCC (%)": float(mfcc_sim),  # No 5
+        "Pitch Range (Hz)": float(pitch_range),  # No 11
+        "Articulation Rate": float(articulation),  # No 12
+
+        # === PROSODY (No 14–20) ===
+        "Mean Pitch": float(prosody.get('mean_pitch', 0)),  # No 14
+        "Stdev Pitch": float(prosody.get('stdev_pitch', 0)),  # No 15
+        "Mean Energy": float(prosody.get('mean_energy', 0)),  # No 16
+        "Stdev Energy": float(prosody.get('stdev_energy', 0)),  # No 17
+        "Num Prominences": int(prosody.get('num_prominences', 0)),  # No 18
+        "Prominence Dist Mean": float(prosody.get('mean_distance_between_prominence', 0)),  # No 19
+        "Prominence Dist Std": float(prosody.get('std_distance_between_prominence', 0)),  # No 20
+
+        # === COHERENCE AND COHESION (No 6, 24, 25) ===
+        "Semantic Coherence (%)": float(coherence),  # No 6
+        "Linking Count": int(flu.get('linking_count', 0)),  # No 24
+        "Discourse Count": int(flu.get('discourse_count', 0)),  # No 25
+
+        # === TOPIC RELEVANCE (No 27) ===
+        "Topic Similarity (%)": float(sim),  # No 27
+
+        # === ACCURACY (No 28) ===
+        "Grammar Errors": int(err_count),  # No 28
+
+        # === COMPLEXITY (No 7–10, 29–42) ===
+        "Pause Freq": int(pause_freq),  # No 7
+        "Token Count": int(token_count),  # No 8
+        "Type Count": int(type_count),  # No 9
+        "TTR": float(ttr),  # No 10
+        "Idioms Found": int(len(found_idioms)),  # No 29
+        "CEFR A1": int(cefr_counts.get("A1", 0)),  # No 30
+        "CEFR A2": int(cefr_counts.get("A2", 0)),  # No 31
+        "CEFR B1": int(cefr_counts.get("B1", 0)),  # No 32
+        "CEFR B2": int(cefr_counts.get("B2", 0)),  # No 33
+        "CEFR C1": int(cefr_counts.get("C1", 0)),  # No 34
+        "CEFR C2": int(cefr_counts.get("C2", 0)),  # No 35
+        "CEFR UNKNOWN": int(cefr_counts.get("UNKNOWN", 0)),  # No 36
+        "Bigram Count": int(bundles.get('bigram_count', 0)),  # No 37
+        "Trigram Count": int(bundles.get('trigram_count', 0)),  # No 38
+        "Fourgram Count": int(bundles.get('fourgram_count', 0)),  # No 39
+        "Synonym Variations": int(syn_count),  # No 40
+        "Avg Tree Depth": float(avg_depth),  # No 41
+        "Max Tree Depth": float(max_depth),  # No 42
+
+        # === DATA TAMBAHAN UNTUK DISPLAY ===
         "found_idioms_list": found_idioms,
         "bundles_details": bundles,
         "flu_details": flu,
-        "cefr_word_levels": None
+        "cefr_word_levels": cefr_counts  # Diperbarui dari None
     }
-    
+   
     return data
 
 # ===================================
