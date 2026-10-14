@@ -1,47 +1,20 @@
-### 2. setup.py
-```python
-from setuptools import setup, find_packages
+# Changelog
 
-with open("README.md", "r", encoding="utf-8") as fh:
-    long_description = fh.read()
+All notable changes to the **I-Speak** Automated Speech Assessment system will be documented in this file.
 
-with open("requirements.txt", "r", encoding="utf-8") as fh:
-    requirements = [line.strip() for line in fh if line.strip() and not line.startswith("#")]
+## [1.1.0] - 2026-10-14
+### Fixed
+- Fixed critical feature array bug where 39 numerical features were zeroed out in prediction pipeline.
+- Fixed Dockerfile build failure caused by non-existent `pip install -e .` and `spacy download` commands.
+- Fixed Dockerfile entrypoint pointing to non-existent `src/main.py`.
 
-setup(
-    name="your-project-name",
-    version="0.1.0",
-    author="Your Name",
-    author_email="your-email@example.com",
-    description="Brief description",
-    long_description=long_description,
-    long_description_content_type="text/markdown",
-    url="https://github.com/username/project-name",
-    packages=find_packages(),
-    classifiers=[
-        "Development Status :: 3 - Alpha",
-        "Intended Audience :: Developers",
-        "License :: OSI Approved :: MIT License",
-        "Operating System :: OS Independent",
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-    ],
-    python_requires=">=3.8",
-    install_requires=requirements,
-    extras_require={
-        "dev": [
-            "pytest>=6.0",
-            "pytest-cov>=2.0",
-            "black>=21.0",
-            "flake8>=3.8",
-            "mypy>=0.800",
-        ],
-    },
-    entry_points={
-        "console_scripts": [
-            "your-command=src.main:main",
-        ],
-    },
-)
+### Changed
+- Unified split feature tables (`col_feat1`, `col_feat2`) into a single responsive table to prevent mobile scroll-jacking.
+- Converted hardcoded light-theme speech prompt box into a theme-adaptive responsive card supporting both Light and Dark modes.
+- Replaced raw JSON dumps in detailed feature tabs with structured, human-readable metric cards and badges.
+- Promoted lightweight `all-MiniLM-L6-v2` model in SentenceTransformer loading order to reduce memory footprint and latency.
+- Removed unused `openjdk-17-jdk` dependency from `packages.txt` and `Dockerfile`.
+- Added in-page topic configuration and audio upload guidelines for better mobile usability.
+
+## [1.0.0] - Initial Release
+- Automated speech evaluation based on Whisper transcription, librosa acoustic analysis, and Random Forest classification for 7 subconstructs and CEFR levels.
