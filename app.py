@@ -109,7 +109,7 @@ def run_assessment(uploaded_file, ref_topic):
     """Execute the full speech assessment pipeline and return the result bundle."""
     temp_audio_path = None
     try:
-        suffix = os.path.splitext(uploaded_file.name)[1]
+        suffix = os.path.splitext(uploaded_file.name)[1] or ".wav"
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp_file:
             tmp_file.write(uploaded_file.getvalue())
             temp_audio_path = tmp_file.name
@@ -204,24 +204,36 @@ def main():
     ref_topic = render_topic_settings(DEFAULT_REF_TOPIC)
     render_sidebar(model_status, available_count, total_count=len(model_status))
 
-    uploaded_file = st.file_uploader(
-        "Upload spoken English audio",
-        type=["wav", "mp3", "m4a", "flac"],
-        help="Supported formats: WAV, MP3, M4A, FLAC",
+    input_mode = st.radio(
+        "Audio input method",
+        ["Upload file", "Record microphone"],
+        horizontal=True,
+        label_visibility="collapsed",
     )
 
-    if uploaded_file is None:
+    if input_mode == "Upload file":
+        audio_source = st.file_uploader(
+            "Upload spoken English audio",
+            type=["wav", "mp3", "m4a", "flac"],
+            help="Supported formats: WAV, MP3, M4A, FLAC",
+        )
+    else:
+        audio_source = st.audio_input("Record spoken English audio")
+
+    if audio_source is None:
         st.session_state.pop("last_analysis", None)
         st.session_state.pop("last_analysis_key", None)
         render_empty_state()
         return
 
-    st.audio(uploaded_file)
-    st.caption(f"{uploaded_file.name} · {uploaded_file.size / 1024:.1f} KB")
+    # st.audio_input already renders a built-in playback control
+    if input_mode == "Upload file":
+        st.audio(audio_source)
+    st.caption(f"{audio_source.name} · {audio_source.size / 1024:.1f} KB")
 
-    cache_key = (uploaded_file.name, uploaded_file.size, ref_topic)
+    cache_key = (audio_source.name, hash(audio_source.getvalue()), ref_topic)
     if st.button("Analyze speech", type="primary"):
-        result = run_assessment(uploaded_file, ref_topic)
+        result = run_assessment(audio_source, ref_topic)
         if result is not None:
             st.session_state["last_analysis"] = result
             st.session_state["last_analysis_key"] = cache_key

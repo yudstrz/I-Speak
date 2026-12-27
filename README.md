@@ -93,7 +93,7 @@ The inference pipeline builds a 46-value feature array:
 - Uploaded audio files are written to a temporary file for processing and deleted immediately after analysis completes.
 - No audio files, transcripts, or results are stored permanently by the application.
 - **External network calls**:
-  - First run downloads the Whisper `tiny` weights, `sentence-transformers/all-MiniLM-L6-v2`, and NLTK data packages (`punkt`, `punkt_tab`, `stopwords`, `wordnet`) into local caches.
+  - First run downloads the Whisper `tiny` weights, `sentence-transformers/all-MiniLM-L6-v2`, and NLTK data packages (`punkt`, `punkt_tab`, `wordnet`) into local caches.
   - MFCC pronunciation comparison sends up to the first 30 words of the transcript to Google Text-to-Speech (`gTTS`). If offline or blocked, MFCC similarity falls back to `0.0` and analysis still completes.
 - Do not commit personal recordings, generated `.csv` exports, or `.env` files to version control.
 

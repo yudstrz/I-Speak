@@ -26,7 +26,6 @@ def download_nltk_resources():
     resources = [
         ("tokenizers/punkt", "punkt"),
         ("tokenizers/punkt_tab", "punkt_tab"),
-        ("corpora/stopwords", "stopwords"),
         ("corpora/wordnet", "wordnet"),
     ]
     for data_path, package_name in resources:
