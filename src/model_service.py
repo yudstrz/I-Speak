@@ -138,6 +138,129 @@ def predict_all_subconstructs_and_cefr(data: dict, loaded_models: dict):
         default_features = np.zeros(46)
         return default_predictions, default_features
 
+def _interp_score(value: float, xp: list, fp: list) -> float:
+    """Piecewise-linear interpolation clamped to [0, 5] for monotonic rubric scoring."""
+    return float(np.clip(np.interp(float(value), xp, fp), 0.0, 5.0))
+
+
+def predict_with_rubric(data: dict):
+    """
+    Transparent, duration- and length-normalized CEFR speaking rubric (0..5).
+    Used as the calibrated default when the original labeled dataset is unavailable
+    for retraining the pickled Random Forest models.
+    """
+    words_raw = int(data.get("Total Words", 0))
+    dur_raw = float(data.get("Durasi (s)", 0.0))
+    if words_raw <= 0 or dur_raw <= 0:
+        zeros = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
+        zeros["CEFR_expected"] = 0.0
+        return zeros, np.concatenate([extract_features_from_data(data), np.zeros(7)])
+
+    words = float(words_raw)
+    minutes = max(dur_raw / 60.0, 1e-6)
+
+    wpm = float(data.get("WPM", 0.0))
+    pauses_per_min = float(data.get("Pause Freq", 0.0)) / minutes
+    filled_per_100 = float(data.get("Filled Pauses", 0.0)) / words * 100.0
+    mlr = float(data.get("MLR", 0.0))
+
+    # Fluency: reward steady pace (125-160 WPM), low hesitation, longer runs
+    fluency = float(np.mean([
+        _interp_score(wpm, [45, 75, 105, 130, 155, 195], [0.4, 1.5, 2.5, 3.8, 4.7, 3.6]),
+        _interp_score(pauses_per_min, [1.0, 3.5, 7.0, 12.0, 20.0], [4.8, 3.9, 2.8, 1.5, 0.4]),
+        _interp_score(filled_per_100, [0.5, 2.5, 5.0, 8.5, 14.0], [4.8, 3.8, 2.5, 1.4, 0.4]),
+        _interp_score(mlr, [3.0, 6.0, 10.0, 15.0, 22.0], [0.5, 1.8, 2.9, 4.0, 4.8]),
+    ]))
+    if words_raw < 25 or dur_raw < 15.0:
+        fluency = min(fluency, 2.2)
+
+    # Pronunciation: MFCC match, pitch range, balanced articulation rate
+    pronunciation = float(np.mean([
+        _interp_score(float(data.get("MFCC (%)", 0.0)), [30, 48, 60, 72, 84], [0.5, 1.9, 2.9, 3.9, 4.8]),
+        _interp_score(float(data.get("Pitch Range (Hz)", 0.0)), [35, 75, 115, 165, 220], [0.5, 1.8, 2.9, 4.0, 4.8]),
+        _interp_score(float(data.get("Articulation Rate", 0.0)), [1.0, 1.7, 2.3, 3.1, 4.5], [0.5, 1.9, 3.0, 4.2, 3.8]),
+    ]))
+
+    # Prosody: pitch/energy variation and prominence rate per minute
+    prom_per_min = float(data.get("Num Prominences", 0.0)) / minutes
+    prosody = float(np.mean([
+        _interp_score(float(data.get("Stdev Pitch", 0.0)), [6, 16, 28, 42, 58], [0.5, 1.8, 3.0, 4.1, 4.8]),
+        _interp_score(float(data.get("Stdev Energy", 0.0)), [0.008, 0.02, 0.035, 0.055, 0.085], [0.5, 1.8, 3.0, 4.1, 4.8]),
+        _interp_score(prom_per_min, [2, 8, 15, 25, 36], [0.5, 1.9, 3.1, 4.1, 4.8]),
+    ]))
+
+    # Coherence and Cohesion: adjacent coherence + connectors per 100 words
+    raw_coh = float(data.get("Semantic Coherence (%)", 0.0))
+    transcript = str(data.get("Transkrip", ""))
+    sentence_count = max(1, sum(transcript.count(p) for p in ".!?"))
+    coh_score = _interp_score(raw_coh, [20, 36, 52, 68, 82], [0.5, 1.8, 2.8, 3.9, 4.8])
+    if sentence_count < 2 and words_raw < 35:
+        coh_score = min(coh_score, 1.8)
+    connectors_per_100 = (float(data.get("Linking Count", 0.0)) + float(data.get("Discourse Count", 0.0))) / words * 100.0
+    coherence = float(np.mean([
+        coh_score,
+        _interp_score(connectors_per_100, [0.5, 2.0, 4.0, 7.0, 10.5], [0.5, 1.8, 2.9, 4.0, 4.8]),
+    ]))
+
+    # Topic Relevance: direct monotonic similarity mapping
+    topic_relevance = _interp_score(
+        float(data.get("Topic Similarity (%)", 0.0)),
+        [15, 30, 45, 60, 74, 86],
+        [0.3, 1.3, 2.3, 3.3, 4.2, 4.9],
+    )
+
+    # Complexity: CEFR vocabulary share, idioms/lexical bundles density, syntactic depth
+    known_vocab = max(words - float(data.get("CEFR UNKNOWN", 0.0)), 1.0)
+    b1_plus = sum(float(data.get(f"CEFR {lvl}", 0.0)) for lvl in ("B1", "B2", "C1", "C2")) / known_vocab * 100.0
+    b2_plus = sum(float(data.get(f"CEFR {lvl}", 0.0)) for lvl in ("B2", "C1", "C2")) / known_vocab * 100.0
+    bundles_per_100 = (
+        float(data.get("Idioms Found", 0.0))
+        + float(data.get("Bigram Count", 0.0))
+        + float(data.get("Trigram Count", 0.0))
+        + float(data.get("Fourgram Count", 0.0))
+    ) / words * 100.0
+    complexity = float(np.mean([
+        _interp_score(b1_plus, [0, 10, 22, 36, 50], [0.5, 1.7, 2.8, 3.9, 4.8]),
+        _interp_score(b2_plus, [0, 4, 10, 20, 32], [0.5, 1.8, 2.9, 3.9, 4.8]),
+        _interp_score(bundles_per_100, [0, 1.5, 3.5, 6.5, 10.5], [0.6, 2.0, 3.2, 4.2, 4.9]),
+        _interp_score(float(data.get("Avg Tree Depth", 0.0)), [0.7, 1.4, 2.2, 3.2, 4.4], [0.6, 1.9, 3.0, 4.1, 4.8]),
+    ]))
+
+    # Accuracy: strictly decreasing with grammar/spelling error rate %
+    err_rate = float(data.get("Grammar Errors", 0.0)) / words * 100.0
+    accuracy = _interp_score(err_rate, [0.5, 2.5, 5.5, 10.0, 16.0, 24.0], [4.9, 4.2, 3.3, 2.3, 1.3, 0.4])
+
+    cont_scores = {
+        "Fluency": fluency,
+        "Pronunciation": pronunciation,
+        "Prosody": prosody,
+        "Coherence and Cohesion": coherence,
+        "Topic Relevance": topic_relevance,
+        "Complexity": complexity,
+        "Accuracy": accuracy,
+    }
+    weights = {
+        "Fluency": 0.20,
+        "Pronunciation": 0.14,
+        "Prosody": 0.10,
+        "Coherence and Cohesion": 0.14,
+        "Topic Relevance": 0.14,
+        "Complexity": 0.14,
+        "Accuracy": 0.14,
+    }
+    ordered_names = list(SUBCONSTRUCTS.keys())
+    expected_cefr = float(sum(cont_scores[k] * weights[k] for k in ordered_names))
+    predictions = {name: int(np.clip(round(cont_scores[name]), 0, 5)) for name in ordered_names}
+    # Strict band cutoffs avoid over-grading beginner and intermediate samples
+    predictions["CEFR"] = int(np.searchsorted([0.85, 1.85, 2.95, 3.85, 4.55], expected_cefr))
+    predictions["CEFR_expected"] = round(expected_cefr, 2)
+
+    numerical_features = extract_features_from_data(data)
+    sub_array = np.array([predictions[name] for name in ordered_names], dtype=float)
+    final_feature_array = np.concatenate([numerical_features, sub_array])
+    return predictions, final_feature_array
+
+
 def build_comprehensive_feature_dict(uploaded_file, original_text, duration, mfcc_sim,
                                     coherence, pause_freq, token_count, type_count, ttr,
                                     pitch_range, articulation, mlr, prosody, wpm, wps,

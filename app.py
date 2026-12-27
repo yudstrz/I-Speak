@@ -31,6 +31,7 @@ from src.model_service import (
     check_model_availability,
     load_prediction_models,
     predict_all_subconstructs_and_cefr,
+    predict_with_rubric,
     build_comprehensive_feature_dict,
 )
 from src.ai_feedback import generate_ai_feedback
@@ -111,7 +112,7 @@ def ensure_nltk_data():
     return download_nltk_resources()
 
 
-def run_assessment(uploaded_file, ref_topic):
+def run_assessment(uploaded_file, ref_topic, scoring_mode="Rubric (calibrated)"):
     """Execute the full speech assessment pipeline and return the result bundle."""
     temp_audio_path = None
     try:
@@ -190,17 +191,20 @@ def run_assessment(uploaded_file, ref_topic):
             )
 
             st.write("Scoring subconstructs and CEFR level")
-            if loaded_models:
+            if scoring_mode == "Pretrained RF (.h5)" and loaded_models:
                 predictions, final_feature_array = predict_all_subconstructs_and_cefr(
                     data, loaded_models
                 )
-            else:
+            elif scoring_mode == "Pretrained RF (.h5)":
                 predictions = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
                 final_feature_array = np.zeros(46)
+            else:
+                predictions, final_feature_array = predict_with_rubric(data)
 
             st.write("Generating summary and feedback")
+            has_scores = (scoring_mode != "Pretrained RF (.h5)") or bool(loaded_models)
             ai_feedback = generate_ai_feedback(
-                data, predictions, ref_topic, has_models=bool(loaded_models)
+                data, predictions, ref_topic, has_models=has_scores
             )
 
             status.update(label="Analysis complete", state="complete", expanded=False)
@@ -209,11 +213,12 @@ def run_assessment(uploaded_file, ref_topic):
             "data": data,
             "predictions": predictions,
             "final_feature_array": final_feature_array,
-            "has_models": bool(loaded_models),
+            "has_models": has_scores,
             "file_name": uploaded_file.name,
             "ref_topic": ref_topic,
             "ai_feedback": ai_feedback,
             "duration_warning": duration_warning,
+            "scoring_mode": scoring_mode,
         }
     except Exception as exc:
         st.error(f"Error during assessment: {exc}")
@@ -231,7 +236,7 @@ def main():
 
     model_status, available_count = check_model_availability()
     render_speech_prompt()
-    ref_topic = render_topic_settings(DEFAULT_REF_TOPIC)
+    ref_topic, scoring_mode = render_topic_settings(DEFAULT_REF_TOPIC)
     render_sidebar(model_status, available_count, total_count=len(model_status))
 
     input_mode = st.radio(
@@ -277,9 +282,9 @@ def main():
             "Use play to preview or click Analyze speech."
         )
 
-    cache_key = (audio_source.name, hash(audio_source.getvalue()), ref_topic)
+    cache_key = (audio_source.name, hash(audio_source.getvalue()), ref_topic, scoring_mode)
     if st.button("Analyze speech", type="primary"):
-        result = run_assessment(audio_source, ref_topic)
+        result = run_assessment(audio_source, ref_topic, scoring_mode)
         if result is not None:
             st.session_state["last_analysis"] = result
             st.session_state["last_analysis_key"] = cache_key
@@ -299,6 +304,7 @@ def main():
             saved["ref_topic"],
             saved.get("ai_feedback"),
             saved.get("duration_warning", ""),
+            saved.get("scoring_mode", "Rubric (calibrated)"),
         )
 
 

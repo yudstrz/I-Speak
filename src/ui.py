@@ -320,16 +320,25 @@ def render_speech_prompt():
     )
 
 
-def render_topic_settings(default_topic: str) -> str:
-    """Single source of truth for topic settings (works cleanly on mobile and desktop)."""
-    with st.expander("Reference topic settings", expanded=False):
+def render_topic_settings(default_topic: str):
+    """Single source of truth for topic and scoring settings (mobile and desktop)."""
+    with st.expander("Assessment settings", expanded=False):
         ref_topic = st.text_area(
             "Reference topic for semantic similarity",
             value=default_topic,
             height=96,
             help="Used to measure how closely the transcript matches the assigned prompt.",
         )
-    return ref_topic
+        scoring_mode = st.radio(
+            "Scoring method",
+            ["Rubric (calibrated)", "Pretrained RF (.h5)"],
+            horizontal=True,
+            help=(
+                "Rubric uses normalized acoustic and linguistic thresholds (monotonic, length-adjusted). "
+                "Pretrained RF uses the original .h5 Random Forest models trained on ~78-116 samples each."
+            ),
+        )
+    return ref_topic, scoring_mode
 
 
 def render_sidebar(model_status: list, available_count: int, total_count: int):
@@ -386,6 +395,7 @@ def render_analysis_results(
     ref_topic,
     ai_feedback=None,
     duration_warning="",
+    scoring_mode="Rubric (calibrated)",
 ):
     """Render calm, scannable assessment results with progressive disclosure."""
     if duration_warning:
@@ -453,10 +463,16 @@ def render_analysis_results(
             st.dataframe(pred_df, use_container_width=True, hide_index=True)
         with col_chart:
             st.bar_chart(pred_df.set_index("Subconstruct")[["Score"]], color="#168C8C")
-        st.caption(
-            "Scores use probability-weighted expectations from the pretrained Random Forest models "
-            "(trained on small balanced sets of ~78-116 samples each). Treat CEFR output as an estimate."
-        )
+        if scoring_mode == "Pretrained RF (.h5)":
+            st.caption(
+                "Scored with pretrained Random Forest models (probability-weighted expectations, "
+                "trained on ~78-116 balanced samples each)."
+            )
+        else:
+            st.caption(
+                "Scored with the normalized CEFR rubric (length- and duration-adjusted metrics). "
+                "Switch to Pretrained RF (.h5) in Assessment settings to compare the original models."
+            )
     else:
         st.info("Prediction models are not loaded. Showing extracted features only.")
 
