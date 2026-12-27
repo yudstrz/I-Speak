@@ -28,6 +28,7 @@ I-Speak/
 │   ├── audio_processing.py     # Whisper transcription, pauses, pitch, prosody, MFCC
 │   ├── nlp_features.py         # SBERT coherence/topic, TTR, CEFR vocab, idioms, grammar
 │   ├── model_service.py        # HDF5 Random Forest model loader and inference pipeline
+│   ├── ai_feedback.py          # Optional OpenAI -> Gemini -> rule-based summary fallback
 │   └── ui.py                   # Minimalist Streamlit UI and CSV export
 ├── models/                     # Pretrained Random Forest models (.h5)
 ├── data/                       # Reference CEFR word list and idioms (.csv)
@@ -87,6 +88,16 @@ The inference pipeline builds a 46-value feature array:
 1. **Numerical features (1 to 39)**: Acoustic, prosodic, fluency, lexical, coherence, topic relevance, and grammar measurements.
 2. **Subconstruct scores (40 to 46)**: Predictions from the seven Random Forest subconstruct models.
 3. **Final output**: Overall CEFR level predicted from the seven subconstruct scores.
+
+## Optional AI Summary
+
+After scoring, the app generates a concise summary and coaching feedback using this fallback chain:
+
+1. OpenAI Chat Completions (`OPENAI_API_KEY`, default model `gpt-4o-mini`)
+2. Gemini (`GEMINI_API_KEY`, default model `gemini-2.5-flash`)
+3. Local rule-based summary derived directly from the extracted scores and metrics
+
+Copy `.env.example` to `.env` for local runs, or add the keys in **Streamlit Community Cloud → App Settings → Secrets**. Never commit `.env` or real API keys.
 
 ## Privacy and External Requests
 

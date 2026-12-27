@@ -288,7 +288,7 @@ def render_empty_state():
     )
 
 
-def render_analysis_results(data, predictions, final_feature_array, loaded_models, file_name, ref_topic):
+def render_analysis_results(data, predictions, final_feature_array, loaded_models, file_name, ref_topic, ai_feedback=None):
     """Render calm, scannable assessment results with progressive disclosure."""
     cefr_raw = predictions.get("CEFR", 0)
     cefr_score = int(cefr_raw) if isinstance(cefr_raw, (int, float, np.integer, np.floating)) else 0
@@ -348,6 +348,16 @@ def render_analysis_results(data, predictions, final_feature_array, loaded_model
             st.bar_chart(pred_df.set_index("Subconstruct")[["Score"]], color="#168C8C")
     else:
         st.info("Prediction models are not loaded. Showing extracted features only.")
+
+    st.subheader("Summary and feedback")
+    if ai_feedback and ai_feedback.get("text"):
+        with st.container(border=True):
+            st.markdown(ai_feedback["text"])
+            source_label = f"Source: {ai_feedback.get('provider', 'Metrics summary')}"
+            note = ai_feedback.get("note", "").strip()
+            st.caption(f"{source_label} · {note}" if note else source_label)
+    else:
+        st.info("Summary not available for this run.")
 
     st.subheader("Transcript")
     st.markdown(

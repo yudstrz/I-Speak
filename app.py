@@ -33,6 +33,7 @@ from src.model_service import (
     predict_all_subconstructs_and_cefr,
     build_comprehensive_feature_dict,
 )
+from src.ai_feedback import generate_ai_feedback
 from src.ui import (
     render_header,
     render_speech_prompt,
@@ -175,6 +176,11 @@ def run_assessment(uploaded_file, ref_topic):
                 predictions = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
                 final_feature_array = np.zeros(46)
 
+            st.write("Generating summary and feedback")
+            ai_feedback = generate_ai_feedback(
+                data, predictions, ref_topic, has_models=bool(loaded_models)
+            )
+
             status.update(label="Analysis complete", state="complete", expanded=False)
 
         return {
@@ -184,6 +190,7 @@ def run_assessment(uploaded_file, ref_topic):
             "has_models": bool(loaded_models),
             "file_name": uploaded_file.name,
             "ref_topic": ref_topic,
+            "ai_feedback": ai_feedback,
         }
     except Exception as exc:
         st.error(f"Error during assessment: {exc}")
@@ -251,6 +258,7 @@ def main():
             saved["has_models"],
             saved["file_name"],
             saved["ref_topic"],
+            saved.get("ai_feedback"),
         )
 
 
