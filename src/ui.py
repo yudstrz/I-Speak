@@ -9,7 +9,7 @@ MINIMAL_CSS = """
 <style>
 .block-container {
     max-width: 960px;
-    padding-top: clamp(1.25rem, 3vw, 2.5rem);
+    padding-top: clamp(2.25rem, 4vw, 3.25rem);
     padding-bottom: 3rem;
 }
 
@@ -158,6 +158,36 @@ MINIMAL_CSS = """
     font-size: 0.84rem;
     line-height: 1.45;
     color: color-mix(in srgb, var(--text-color) 76%, var(--background-color));
+}
+
+.ispeak-rec-guide {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: color-mix(in srgb, var(--text-color) 78%, var(--background-color));
+    margin: 0.25rem 0 0.55rem 0;
+}
+
+.ispeak-rec-guide strong {
+    color: var(--text-color);
+    font-weight: 600;
+}
+
+[data-testid="stAudioInput"] button {
+    min-width: 38px;
+    min-height: 38px;
+    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent) !important;
+    border-radius: 50% !important;
+    background: var(--background-color) !important;
+    color: var(--text-color) !important;
+    margin-right: 0.2rem;
+}
+
+[data-testid="stAudioInput"] button:hover {
+    border-color: var(--primary-color) !important;
+    color: var(--primary-color) !important;
 }
 
 [data-testid="stMetricValue"] {

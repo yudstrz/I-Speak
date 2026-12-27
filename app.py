@@ -213,19 +213,31 @@ def main():
 
     input_mode = st.radio(
         "Audio input method",
-        ["Upload file", "Record microphone"],
+        ["Record microphone", "Upload file"],
         horizontal=True,
         label_visibility="collapsed",
     )
 
-    if input_mode == "Upload file":
+    if input_mode == "Record microphone":
+        st.markdown(
+            '<div class="ispeak-rec-guide">'
+            '<span><strong>Record:</strong> click the microphone icon</span>'
+            '<span><strong>Stop:</strong> click the stop square while recording</span>'
+            '<span><strong>Preview:</strong> click play / pause</span>'
+            '<span><strong>Re-record:</strong> click the microphone icon again</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        audio_source = st.audio_input(
+            "Record spoken English audio",
+            help="Native browser recorder supports record, stop, preview (play/pause), and re-record. Mid-recording pause is not supported.",
+        )
+    else:
         audio_source = st.file_uploader(
             "Upload spoken English audio",
             type=["wav", "mp3", "m4a", "flac"],
             help="Supported formats: WAV, MP3, M4A, FLAC",
         )
-    else:
-        audio_source = st.audio_input("Record spoken English audio")
 
     if audio_source is None:
         st.session_state.pop("last_analysis", None)
@@ -236,7 +248,12 @@ def main():
     # st.audio_input already renders a built-in playback control
     if input_mode == "Upload file":
         st.audio(audio_source)
-    st.caption(f"{audio_source.name} · {audio_source.size / 1024:.1f} KB")
+        st.caption(f"File ready: {audio_source.name} · {audio_source.size / 1024:.1f} KB")
+    else:
+        st.caption(
+            f"Recording ready: {audio_source.name} · {audio_source.size / 1024:.1f} KB. "
+            "Use play to preview or click Analyze speech."
+        )
 
     cache_key = (audio_source.name, hash(audio_source.getvalue()), ref_topic)
     if st.button("Analyze speech", type="primary"):
