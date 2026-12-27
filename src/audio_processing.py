@@ -43,16 +43,6 @@ def count_long_pauses_from_audio(audio_input, pause_threshold=0.5):
         return 0
 
 
-def get_pitch_range(audio_input):
-    """Extract pitch range from audio using vectorized piptrack."""
-    try:
-        y, sr = _resolve_audio(audio_input, target_sr=16000)
-        pitch_values = _extract_pitch_values(y, sr)
-        return float(np.ptp(pitch_values)) if pitch_values.size else 0.0
-    except Exception:
-        return 0.0
-
-
 def get_articulation_rate(result):
     """Calculate articulation rate (words per second) from Whisper segments."""
     segments = result.get("segments", [])

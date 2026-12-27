@@ -293,10 +293,6 @@ def _render_tags(title: str, items: list, limit: int = 10):
     st.markdown(f'<div class="ispeak-tags">{pills}</div>', unsafe_allow_html=True)
 
 
-def _strip_status_icon(text: str) -> str:
-    return text.replace("✅ ", "").replace("⚠️ ", "").replace("❌ ", "").strip()
-
-
 def render_header():
     """Inject minimal theme-safe stylesheet and render page header."""
     st.markdown(MINIMAL_CSS, unsafe_allow_html=True)
@@ -343,7 +339,7 @@ def render_sidebar(model_status: list, available_count: int, total_count: int):
 
     with st.sidebar.expander("Model files", expanded=False):
         for status in model_status:
-            st.sidebar.caption(_strip_status_icon(status))
+            st.sidebar.caption(status)
 
     if available_count == 0:
         st.sidebar.warning("No prediction models found in models/. Only raw features will be returned.")

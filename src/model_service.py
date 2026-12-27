@@ -28,10 +28,10 @@ def check_model_availability():
     for name, filename in MODEL_FILES.items():
         filepath = get_model_path(filename)
         if filepath.exists():
-            model_status.append(f"✅ {name}")
+            model_status.append(f"{name}: ready")
             available += 1
         else:
-            model_status.append(f"⚠️ {name} (file not found)")
+            model_status.append(f"{name}: file not found")
     return model_status, available
 
 def load_prediction_models():
@@ -46,11 +46,11 @@ def load_prediction_models():
             model = load_model_from_h5(filepath, key_name)
             if model is not None:
                 loaded_models[name] = model
-                model_status.append(f"✅ {name}")
+                model_status.append(f"{name}: ready")
             else:
-                model_status.append(f"❌ {name} (failed to load)")
+                model_status.append(f"{name}: failed to load")
         else:
-            model_status.append(f"⚠️ {name} (file not found)")
+            model_status.append(f"{name}: file not found")
     
     return loaded_models, model_status
 

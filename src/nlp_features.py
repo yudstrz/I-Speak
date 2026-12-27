@@ -84,16 +84,6 @@ def tokenize_text(text: str):
         return [token for token in text.split() if token.isalpha()]
 
 
-def get_sentence_embedding(sentence: str, sbert):
-    """Compute SBERT embedding vector for a single sentence."""
-    if sbert is not None:
-        try:
-            return sbert.encode(sentence, show_progress_bar=False)
-        except Exception:
-            return np.zeros(384)
-    return np.zeros(384)
-
-
 def compute_semantic_coherence(text: str, sbert) -> float:
     """Compute mean cosine similarity between adjacent sentences in one batched encode."""
     try:
