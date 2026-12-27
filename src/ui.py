@@ -160,34 +160,92 @@ MINIMAL_CSS = """
     color: color-mix(in srgb, var(--text-color) 76%, var(--background-color));
 }
 
-.ispeak-rec-guide {
+[data-testid="stAudioInput"] div:has(> [data-testid="stAudioInputActionButton"]) {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1.1rem;
-    font-size: 0.84rem;
-    line-height: 1.45;
-    color: color-mix(in srgb, var(--text-color) 78%, var(--background-color));
-    margin: 0.25rem 0 0.55rem 0;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
 }
 
-.ispeak-rec-guide strong {
-    color: var(--text-color);
-    font-weight: 600;
-}
-
-[data-testid="stAudioInput"] button {
-    min-width: 38px;
-    min-height: 38px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent) !important;
-    border-radius: 50% !important;
+[data-testid="stAudioInputActionButton"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.4rem !important;
+    width: auto !important;
+    min-width: 84px !important;
+    min-height: 44px !important;
+    padding: 0 0.9rem !important;
+    border-radius: 8px !important;
+    border: 1.5px solid color-mix(in srgb, var(--text-color) 28%, transparent) !important;
     background: var(--background-color) !important;
     color: var(--text-color) !important;
-    margin-right: 0.2rem;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    cursor: pointer !important;
 }
 
-[data-testid="stAudioInput"] button:hover {
-    border-color: var(--primary-color) !important;
-    color: var(--primary-color) !important;
+[data-testid="stAudioInputActionButton"] svg {
+    width: 1.15rem !important;
+    height: 1.15rem !important;
+    flex-shrink: 0 !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Record"] {
+    background: #0F6E6E !important;
+    border-color: #0F6E6E !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Record"]:hover {
+    background: #0B5656 !important;
+    border-color: #0B5656 !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Stop recording"] {
+    background: #B42318 !important;
+    border-color: #B42318 !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Stop recording"]:hover {
+    background: #912018 !important;
+    border-color: #912018 !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Play"]:hover,
+[data-testid="stAudioInputActionButton"][aria-label="Pause"]:hover,
+[data-testid="stAudioInputActionButton"][aria-label="Reset"]:hover {
+    border-color: #168C8C !important;
+    color: #168C8C !important;
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Record"]::after {
+    content: "Record";
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Stop recording"]::after {
+    content: "Stop";
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Play"]::after {
+    content: "Play";
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Pause"]::after {
+    content: "Pause";
+}
+
+[data-testid="stAudioInputActionButton"][aria-label="Reset"]::after {
+    content: "Reset";
+}
+
+[data-testid="stAudioInputWaveformTimeCode"] {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
 [data-testid="stMetricValue"] {
@@ -216,6 +274,11 @@ input:focus-visible,
     }
     .ispeak-verdict-stats {
         gap: 1rem 1.4rem;
+    }
+    [data-testid="stAudioInputActionButton"] {
+        min-width: 0 !important;
+        padding: 0 0.65rem !important;
+        font-size: 0.82rem !important;
     }
 }
 </style>

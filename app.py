@@ -219,18 +219,13 @@ def main():
     )
 
     if input_mode == "Record microphone":
-        st.markdown(
-            '<div class="ispeak-rec-guide">'
-            '<span><strong>Record:</strong> click the microphone icon</span>'
-            '<span><strong>Stop:</strong> click the stop square while recording</span>'
-            '<span><strong>Preview:</strong> click play / pause</span>'
-            '<span><strong>Re-record:</strong> click the microphone icon again</span>'
-            '</div>',
-            unsafe_allow_html=True,
+        st.caption(
+            "Click Record to start, Stop to finish, and Play/Pause to preview. "
+            "Mid-recording pause is not supported by the browser recorder."
         )
         audio_source = st.audio_input(
             "Record spoken English audio",
-            help="Native browser recorder supports record, stop, preview (play/pause), and re-record. Mid-recording pause is not supported.",
+            help="Click Record again after stopping if you want to re-record.",
         )
     else:
         audio_source = st.file_uploader(
