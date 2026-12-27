@@ -44,7 +44,7 @@ from src.ui import (
 )
 
 st.set_page_config(
-    page_title="I-Speak",
+    page_title="I-Speak v1",
     layout="centered",
     initial_sidebar_state="collapsed",
 )

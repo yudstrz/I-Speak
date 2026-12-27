@@ -240,7 +240,7 @@ def render_header():
     st.markdown(
         """
         <div class="ispeak-header">
-            <h1 class="ispeak-title">I-Speak</h1>
+            <h1 class="ispeak-title">I-Speak v1</h1>
             <p class="ispeak-subtitle">Automated English speech assessment and CEFR proficiency scoring across seven subconstructs.</p>
         </div>
         """,
