@@ -5,7 +5,7 @@ librosa
 transformers
 torch
 nltk
-scikit-learn
+scikit-learn==1.6.1
 streamlit
 sentence-transformers
 textblob
