@@ -54,6 +54,11 @@ DEFAULT_REF_TOPIC = (
     "and comparing practical skills versus theoretical knowledge in higher education."
 )
 
+MIN_DURATION_BLOCK_S = 10.0
+MIN_WORDS_BLOCK = 15
+RECOMMENDED_DURATION_S = 30.0
+RECOMMENDED_WORDS = 40
+
 
 # ============================================================
 # LAZY-LOADED CACHED RESOURCES
@@ -137,6 +142,23 @@ def run_assessment(uploaded_file, ref_topic):
                 st.error("No clear speech was detected in the audio file. Try a clearer recording.")
                 return None
 
+            word_count = len(original_text.split())
+            if duration < MIN_DURATION_BLOCK_S or word_count < MIN_WORDS_BLOCK:
+                status.update(label="Recording too short", state="error")
+                st.error(
+                    f"Sample is too short for a valid assessment ({duration:.1f}s, {word_count} words). "
+                    f"Please record or upload at least {int(RECOMMENDED_DURATION_S)} seconds of clear spoken English "
+                    f"(minimum accepted: {int(MIN_DURATION_BLOCK_S)} seconds and {MIN_WORDS_BLOCK} words)."
+                )
+                return None
+
+            duration_warning = ""
+            if duration < RECOMMENDED_DURATION_S or word_count < RECOMMENDED_WORDS:
+                duration_warning = (
+                    f"Short sample ({duration:.1f}s, {word_count} words). "
+                    f"Use at least {int(RECOMMENDED_DURATION_S)} seconds of continuous speech for more reliable scoring."
+                )
+
             st.write("Extracting acoustic and prosodic features")
             audio_input = audio_data if audio_data is not None else temp_audio_path
             pause_freq = count_long_pauses_from_audio(audio_input)
@@ -191,6 +213,7 @@ def run_assessment(uploaded_file, ref_topic):
             "file_name": uploaded_file.name,
             "ref_topic": ref_topic,
             "ai_feedback": ai_feedback,
+            "duration_warning": duration_warning,
         }
     except Exception as exc:
         st.error(f"Error during assessment: {exc}")
@@ -220,16 +243,20 @@ def main():
 
     if input_mode == "Record microphone":
         st.caption(
+            "Minimum recommended: 30 seconds of spoken English for a valid assessment. "
             "Click Record to start, Stop to finish, and Play/Pause to preview. "
             "Mid-recording pause is not supported by the browser recorder."
         )
         audio_source = st.audio_input(
-            "Record spoken English audio",
+            "Record spoken English audio (minimum 30 seconds recommended)",
             help="Click Record again after stopping if you want to re-record.",
         )
     else:
+        st.caption(
+            "Minimum recommended: 30 seconds of spoken English (WAV, MP3, M4A, FLAC) for a valid assessment."
+        )
         audio_source = st.file_uploader(
-            "Upload spoken English audio",
+            "Upload spoken English audio (minimum 30 seconds recommended)",
             type=["wav", "mp3", "m4a", "flac"],
             help="Supported formats: WAV, MP3, M4A, FLAC",
         )
@@ -271,6 +298,7 @@ def main():
             saved["file_name"],
             saved["ref_topic"],
             saved.get("ai_feedback"),
+            saved.get("duration_warning", ""),
         )
 
 

@@ -381,12 +381,30 @@ def render_empty_state():
     )
 
 
-def render_analysis_results(data, predictions, final_feature_array, loaded_models, file_name, ref_topic, ai_feedback=None):
+def render_analysis_results(
+    data,
+    predictions,
+    final_feature_array,
+    loaded_models,
+    file_name,
+    ref_topic,
+    ai_feedback=None,
+    duration_warning="",
+):
     """Render calm, scannable assessment results with progressive disclosure."""
+    if duration_warning:
+        st.warning(duration_warning)
+
     cefr_raw = predictions.get("CEFR", 0)
     cefr_score = int(cefr_raw) if isinstance(cefr_raw, (int, float, np.integer, np.floating)) else 0
     cefr_label = CEFR_MAPPING.get(cefr_score, "N/A") if loaded_models else "N/A"
-    meta_line = f"Score {cefr_score} · {escape(file_name)}" if loaded_models else f"Feature extraction only · {escape(file_name)}"
+    expected_val = predictions.get("CEFR_expected")
+    if loaded_models and expected_val is not None:
+        meta_line = f"Score {cefr_score}/5 (expected {expected_val:.2f}) · {escape(file_name)}"
+    elif loaded_models:
+        meta_line = f"Score {cefr_score}/5 · {escape(file_name)}"
+    else:
+        meta_line = f"Feature extraction only · {escape(file_name)}"
 
     st.markdown(
         f"""
@@ -439,6 +457,10 @@ def render_analysis_results(data, predictions, final_feature_array, loaded_model
             st.dataframe(pred_df, use_container_width=True, hide_index=True)
         with col_chart:
             st.bar_chart(pred_df.set_index("Subconstruct")[["Score"]], color="#168C8C")
+        st.caption(
+            "Scores use probability-weighted expectations from the pretrained Random Forest models "
+            "(trained on small balanced sets of ~78-116 samples each). Treat CEFR output as an estimate."
+        )
     else:
         st.info("Prediction models are not loaded. Showing extracted features only.")
 

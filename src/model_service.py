@@ -64,12 +64,27 @@ def extract_features_from_data(data: dict) -> np.ndarray:
             features.append(0.0)
     return np.array(features, dtype=float)
 
+def _predict_expected_score(model, X: np.ndarray):
+    """
+    Compute probability-weighted expected ordinal score (0..5) from a Random Forest.
+    Smooths noisy 6-class tie flips produced by small balanced training sets.
+    """
+    if hasattr(model, "predict_proba") and hasattr(model, "classes_"):
+        proba = model.predict_proba(X)[0]
+        classes = np.asarray(model.classes_, dtype=float)
+        expected = float(np.dot(classes, proba))
+        rounded = int(np.clip(round(expected), 0, 5))
+        return rounded, expected, proba
+    raw = int(model.predict(X)[0])
+    return raw, float(raw), None
+
+
 def predict_subconstruct(data: dict, model, feature_names: list) -> int:
     """Predict a single subconstruct score using its relevant feature vector"""
     try:
         X = np.array([[data[feat] for feat in feature_names]])
-        prediction = model.predict(X)
-        return int(prediction[0])
+        rounded, _, _ = _predict_expected_score(model, X)
+        return rounded
     except Exception:
         return 0
 
@@ -97,13 +112,16 @@ def predict_all_subconstructs_and_cefr(data: dict, loaded_models: dict):
                 predictions[sub_name] = 0
                 subconstruct_scores.append(0)
         
-        # Step 2: Predict CEFR level using the 7 subconstruct scores
+        # Step 2: Predict CEFR level using expected probability score across the 7 subconstruct scores
         if "CEFR" in loaded_models:
             try:
                 X_cefr = np.array(subconstruct_scores).reshape(1, -1)
                 model_cefr = loaded_models["CEFR"]
-                y_cefr = model_cefr.predict(X_cefr)
-                predictions["CEFR"] = int(y_cefr[0])
+                cefr_score, cefr_expected, cefr_proba = _predict_expected_score(model_cefr, X_cefr)
+                predictions["CEFR"] = cefr_score
+                predictions["CEFR_expected"] = round(cefr_expected, 2)
+                if cefr_proba is not None:
+                    predictions["CEFR_confidence"] = round(float(np.max(cefr_proba)) * 100.0, 1)
             except Exception:
                 predictions["CEFR"] = 0
         else:
