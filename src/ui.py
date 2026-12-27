@@ -307,27 +307,28 @@ def render_header():
     )
 
 
-def render_speech_prompt():
+def render_speech_prompt(prompt_text: str, prompt_title: str = ""):
     """Render minimal speech prompt block."""
+    label = f"Speaking prompt · {escape(prompt_title)}" if prompt_title else "Speaking prompt"
     st.markdown(
-        """
+        f"""
         <div class="ispeak-prompt">
-            <div class="ispeak-label">Speaking prompt</div>
-            <p>"Talk about the university course you enjoyed the most, describe one course you found difficult, and explain whether you think universities should focus more on practical skills or theoretical knowledge."</p>
+            <div class="ispeak-label">{label}</div>
+            <p>"{escape(prompt_text)}"</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_topic_settings(default_topic: str):
+def render_topic_settings():
     """Single source of truth for topic and scoring settings (mobile and desktop)."""
     with st.expander("Assessment settings", expanded=False):
         ref_topic = st.text_area(
             "Reference topic for semantic similarity",
-            value=default_topic,
+            key="ref_topic_input",
             height=96,
-            help="Used to measure how closely the transcript matches the assigned prompt.",
+            help="Automatically updates when you switch prompts. You can also edit it manually.",
         )
         scoring_mode = st.radio(
             "Scoring method",

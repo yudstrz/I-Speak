@@ -22,6 +22,122 @@ def get_data_path(filename: str) -> Path:
     return BASE_DIR / filename
 
 # ============================================================
+# SPEAKING PROMPTS (10 GENERAL TOPICS)
+# ============================================================
+SPEAKING_PROMPTS = [
+    {
+        "title": "University courses",
+        "prompt": (
+            "Talk about the university course you enjoyed the most, describe one course you found difficult, "
+            "and explain whether you think universities should focus more on practical skills or theoretical knowledge."
+        ),
+        "reference": (
+            "Talk about university courses, discussing both enjoyable and difficult subjects, "
+            "and comparing practical skills versus theoretical knowledge in higher education."
+        ),
+    },
+    {
+        "title": "Daily routine and productivity",
+        "prompt": (
+            "Describe a typical weekday for you, mention one habit that helps you stay productive, "
+            "and explain one change you would like to make to your schedule."
+        ),
+        "reference": (
+            "Describe a daily weekday routine, productive habits, time management, "
+            "and a personal schedule improvement."
+        ),
+    },
+    {
+        "title": "Technology in everyday life",
+        "prompt": (
+            "Which app or digital tool do you rely on most each day? Explain how it helps you, "
+            "and describe one downside of depending heavily on technology."
+        ),
+        "reference": (
+            "Discuss an everyday digital tool or app, its practical benefits, "
+            "and the drawbacks of heavy reliance on technology."
+        ),
+    },
+    {
+        "title": "Memorable travel experience",
+        "prompt": (
+            "Talk about a place you visited that left a strong impression on you. "
+            "What made it memorable, and would you recommend it to others?"
+        ),
+        "reference": (
+            "Describe a memorable trip or place visited, what made the experience special, "
+            "and whether to recommend the destination."
+        ),
+    },
+    {
+        "title": "Learning a new skill",
+        "prompt": (
+            "Describe a skill you learned outside of school or work. "
+            "Why did you start learning it, what was challenging, and how has it been useful?"
+        ),
+        "reference": (
+            "Talk about learning a new skill independently, motivation, challenges faced, "
+            "and how the skill proved useful."
+        ),
+    },
+    {
+        "title": "Remote work and study",
+        "prompt": (
+            "Do you prefer working or studying from home, in person, or a mix of both? "
+            "Give specific reasons and explain how it affects your focus and collaboration."
+        ),
+        "reference": (
+            "Compare remote, in-person, and hybrid work or study, discussing focus, "
+            "flexibility, and collaboration with others."
+        ),
+    },
+    {
+        "title": "Healthy lifestyle habits",
+        "prompt": (
+            "What do you do to maintain your physical and mental health during busy weeks? "
+            "Explain one simple habit you think more people should adopt."
+        ),
+        "reference": (
+            "Discuss habits for maintaining physical and mental health during busy periods, "
+            "such as exercise, sleep, rest, or stress management."
+        ),
+    },
+    {
+        "title": "Food and culture",
+        "prompt": (
+            "Describe a traditional dish or favorite meal from your region or country. "
+            "Explain how it is usually served and why it matters to you or your family."
+        ),
+        "reference": (
+            "Talk about a favorite or traditional dish, how it is prepared or served, "
+            "and its cultural or personal significance."
+        ),
+    },
+    {
+        "title": "Teamwork and communication",
+        "prompt": (
+            "Think of a time you worked on a team project. What was your role, "
+            "what obstacle did the team face, and how did you resolve it together?"
+        ),
+        "reference": (
+            "Describe a teamwork experience, personal role in a group project, "
+            "a challenge encountered, and how communication helped solve it."
+        ),
+    },
+    {
+        "title": "Goals for the next five years",
+        "prompt": (
+            "What is one goal you hope to achieve in the next five years? "
+            "Explain why it matters to you and what concrete steps you are taking toward it."
+        ),
+        "reference": (
+            "Discuss a five-year personal or career goal, why it is important, "
+            "and the practical steps planned to achieve it."
+        ),
+    },
+]
+
+# ============================================================
 # CEFR & FEATURE ORDER
 # ============================================================
 CEFR_MAPPING = {

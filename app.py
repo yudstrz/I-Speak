@@ -1,9 +1,10 @@
 import os
+import random
 import tempfile
 import numpy as np
 import streamlit as st
 
-from src.constants import SUBCONSTRUCTS
+from src.constants import SPEAKING_PROMPTS, SUBCONSTRUCTS
 from src.nlp_features import (
     download_nltk_resources,
     load_reference_data,
@@ -48,11 +49,6 @@ st.set_page_config(
     page_title="I-Speak v1",
     layout="centered",
     initial_sidebar_state="collapsed",
-)
-
-DEFAULT_REF_TOPIC = (
-    "Talk about university courses, discussing both enjoyable and difficult subjects, "
-    "and comparing practical skills versus theoretical knowledge in higher education."
 )
 
 MIN_DURATION_BLOCK_S = 10.0
@@ -231,12 +227,52 @@ def run_assessment(uploaded_file, ref_topic, scoring_mode="Rubric (calibrated)")
                 pass
 
 
+def _sync_prompt_state(new_idx: int):
+    """Update active prompt index and sync reference topic before widget instantiation."""
+    st.session_state["prompt_idx"] = new_idx
+    st.session_state["prompt_select"] = new_idx
+    st.session_state["ref_topic_input"] = SPEAKING_PROMPTS[new_idx]["reference"]
+
+
+def _shuffle_prompt():
+    """Pick a different random prompt from the built-in bank."""
+    current = st.session_state.get("prompt_idx", 0)
+    choices = [i for i in range(len(SPEAKING_PROMPTS)) if i != current]
+    _sync_prompt_state(random.choice(choices))
+
+
+def _on_select_prompt():
+    """Sync active prompt when chosen manually from the dropdown."""
+    _sync_prompt_state(st.session_state["prompt_select"])
+
+
 def main():
     render_header()
 
+    if "prompt_idx" not in st.session_state:
+        _sync_prompt_state(0)
+
+    active_prompt = SPEAKING_PROMPTS[st.session_state["prompt_idx"]]
+    render_speech_prompt(active_prompt["prompt"], active_prompt["title"])
+
+    p_col1, p_col2 = st.columns([3, 1], vertical_alignment="bottom")
+    with p_col1:
+        st.selectbox(
+            "Choose speaking prompt",
+            options=list(range(len(SPEAKING_PROMPTS))),
+            format_func=lambda i: f"{i + 1}. {SPEAKING_PROMPTS[i]['title']}",
+            key="prompt_select",
+            on_change=_on_select_prompt,
+        )
+    with p_col2:
+        st.button(
+            "Another prompt",
+            on_click=_shuffle_prompt,
+            use_container_width=True,
+        )
+
     model_status, available_count = check_model_availability()
-    render_speech_prompt()
-    ref_topic, scoring_mode = render_topic_settings(DEFAULT_REF_TOPIC)
+    ref_topic, scoring_mode = render_topic_settings()
     render_sidebar(model_status, available_count, total_count=len(model_status))
 
     input_mode = st.radio(
