@@ -468,9 +468,6 @@ def render_analysis_results(
     if ai_feedback and ai_feedback.get("text"):
         with st.container(border=True):
             st.markdown(ai_feedback["text"])
-            source_label = f"Source: {ai_feedback.get('provider', 'Metrics summary')}"
-            note = ai_feedback.get("note", "").strip()
-            st.caption(f"{source_label} · {note}" if note else source_label)
     else:
         st.info("Summary not available for this run.")
 
