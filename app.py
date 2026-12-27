@@ -2,9 +2,6 @@ import os
 import tempfile
 import numpy as np
 import streamlit as st
-import whisper
-from nltk.corpus import stopwords
-from sentence_transformers import SentenceTransformer
 
 from src.constants import SUBCONSTRUCTS
 from src.nlp_features import (
@@ -21,21 +18,20 @@ from src.nlp_features import (
     count_cefr_distribution,
     count_all_lexical_bundles,
     count_synonym_variations,
-    get_avg_and_max_tree_depth_simple
+    get_avg_and_max_tree_depth_simple,
 )
 from src.audio_processing import (
     count_long_pauses_from_audio,
-    get_pitch_range,
     get_articulation_rate,
     calculate_mlr,
     analyze_prosody_simple,
-    process_audio_file
+    process_audio_file,
 )
 from src.model_service import (
     check_model_availability,
     load_prediction_models,
     predict_all_subconstructs_and_cefr,
-    build_comprehensive_feature_dict
+    build_comprehensive_feature_dict,
 )
 from src.ui import (
     render_header,
@@ -43,14 +39,13 @@ from src.ui import (
     render_topic_settings,
     render_sidebar,
     render_empty_state,
-    render_analysis_results
+    render_analysis_results,
 )
 
-# Page configuration
 st.set_page_config(
-    page_title="I-Speak Automated Speech Assessment",
-    page_icon="🎙️",
-    layout="wide"
+    page_title="I-Speak",
+    layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
 DEFAULT_REF_TOPIC = (
@@ -58,175 +53,194 @@ DEFAULT_REF_TOPIC = (
     "and comparing practical skills versus theoretical knowledge in higher education."
 )
 
+
 # ============================================================
 # LAZY-LOADED CACHED RESOURCES
-# Models and heavy data are loaded once in RAM on demand
+# Heavy libraries (torch, whisper, sentence_transformers) are imported
+# inside cached loaders so the initial page renders immediately.
 # ============================================================
 
 @st.cache_resource(show_spinner=False)
 def get_whisper_model():
-    """Lazy-load Whisper model once into memory"""
+    """Import and lazy-load Whisper tiny model once into memory."""
     try:
+        import whisper
+
         return whisper.load_model("tiny")
     except Exception:
         return None
 
+
 @st.cache_resource(show_spinner=False)
 def get_sbert_model():
-    """Lazy-load SentenceTransformer model once into memory"""
-    for model_name in ['all-MiniLM-L6-v2', 'stsb-roberta-large', 'all-mpnet-base-v2']:
+    """Import and lazy-load SentenceTransformer once into memory."""
+    try:
+        from sentence_transformers import SentenceTransformer
+    except Exception:
+        return None
+
+    for model_name in ("all-MiniLM-L6-v2", "stsb-roberta-large", "all-mpnet-base-v2"):
         try:
             return SentenceTransformer(model_name)
         except Exception:
             continue
     return None
 
+
 @st.cache_resource(show_spinner=False)
 def get_cached_reference_data():
-    """Load CEFR vocabulary database and pre-indexed dictionary"""
+    """Load CEFR vocabulary database and pre-indexed dictionary."""
     return load_reference_data()
+
 
 @st.cache_resource(show_spinner=False)
 def get_cached_prediction_models():
-    """Load Random Forest subconstruct & CEFR classification models"""
+    """Load Random Forest subconstruct and CEFR classification models."""
     return load_prediction_models()
 
-@st.cache_resource(show_spinner=False)
-def get_cached_stopwords():
-    """Ensure NLTK stopwords and punkt exist on disk"""
-    download_nltk_resources()
-    try:
-        return set(stopwords.words('english'))
-    except Exception:
-        return set()
 
-# ============================================================
-# MAIN APPLICATION
-# ============================================================
+@st.cache_resource(show_spinner=False)
+def ensure_nltk_data():
+    """Ensure required NLTK datasets exist locally once per server session."""
+    return download_nltk_resources()
+
+
+def run_assessment(uploaded_file, ref_topic):
+    """Execute the full speech assessment pipeline and return the result bundle."""
+    temp_audio_path = None
+    try:
+        suffix = os.path.splitext(uploaded_file.name)[1]
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp_file:
+            tmp_file.write(uploaded_file.getvalue())
+            temp_audio_path = tmp_file.name
+
+        with st.status("Analyzing speech sample...", expanded=True) as status:
+            st.write("Loading models")
+            whisper_model = get_whisper_model()
+            if whisper_model is None:
+                status.update(label="Whisper model unavailable", state="error")
+                st.error("Failed to initialize Whisper. Verify that torch and openai-whisper are installed.")
+                return None
+
+            sbert = get_sbert_model()
+            _, idioms_english, cefr_dict = get_cached_reference_data()
+            loaded_models, _ = get_cached_prediction_models()
+            ensure_nltk_data()
+
+            st.write("Transcribing audio")
+            result, original_text, duration, mfcc_sim, audio_data = process_audio_file(
+                temp_audio_path, whisper_model
+            )
+            if result is None or not original_text.strip():
+                status.update(label="No clear speech detected", state="error")
+                st.error("No clear speech was detected in the audio file. Try a clearer recording.")
+                return None
+
+            st.write("Extracting acoustic and prosodic features")
+            audio_input = audio_data if audio_data is not None else temp_audio_path
+            pause_freq = count_long_pauses_from_audio(audio_input)
+            articulation = get_articulation_rate(result)
+            mlr = calculate_mlr(result)
+            prosody = analyze_prosody_simple(audio_input)
+            pitch_range = prosody.get("pitch_range", 0.0)
+
+            st.write("Analyzing vocabulary, coherence, and grammar")
+            coherence = compute_semantic_coherence(original_text, sbert)
+            token_count, type_count, ttr = calculate_ttr(original_text)
+            wpm, wps, total_words = speech_rate(original_text, duration)
+            flu = linking_discourse_filled_counts(original_text)
+            sim = calculate_bert_topic_similarity(original_text, ref_topic, sbert)
+            _, err_count, _ = grammar_accuracy_textblob(original_text)
+            found_idioms = find_idioms_in_text(original_text, idioms_english)
+            word_levels = map_words_to_cefr(original_text, cefr_dict)
+            cefr_counts = count_cefr_distribution(word_levels)
+            bundles = count_all_lexical_bundles(original_text)
+            syn_count, _ = count_synonym_variations(original_text)
+            avg_depth, max_depth = get_avg_and_max_tree_depth_simple(original_text)
+
+            data = build_comprehensive_feature_dict(
+                uploaded_file, original_text, duration, mfcc_sim, coherence,
+                pause_freq, token_count, type_count, ttr, pitch_range,
+                articulation, mlr, prosody, wpm, wps, total_words, flu,
+                sim, err_count, found_idioms, cefr_counts, bundles,
+                syn_count, avg_depth, max_depth,
+            )
+
+            st.write("Scoring subconstructs and CEFR level")
+            if loaded_models:
+                predictions, final_feature_array = predict_all_subconstructs_and_cefr(
+                    data, loaded_models
+                )
+            else:
+                predictions = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
+                final_feature_array = np.zeros(46)
+
+            status.update(label="Analysis complete", state="complete", expanded=False)
+
+        return {
+            "data": data,
+            "predictions": predictions,
+            "final_feature_array": final_feature_array,
+            "has_models": bool(loaded_models),
+            "file_name": uploaded_file.name,
+            "ref_topic": ref_topic,
+        }
+    except Exception as exc:
+        st.error(f"Error during assessment: {exc}")
+        return None
+    finally:
+        if temp_audio_path and os.path.exists(temp_audio_path):
+            try:
+                os.unlink(temp_audio_path)
+            except Exception:
+                pass
+
 
 def main():
     render_header()
-    
-    # Fast non-blocking check (<1ms) so the initial page renders instantly
+
     model_status, available_count = check_model_availability()
-    
     render_speech_prompt()
-    
-    # Mobile & desktop settings
     ref_topic = render_topic_settings(DEFAULT_REF_TOPIC)
-    render_sidebar(ref_topic, model_status, has_models=(available_count > 0))
-    
-    # Audio upload section
-    st.header("Audio Upload & Analysis")
+    render_sidebar(model_status, available_count, total_count=len(model_status))
+
     uploaded_file = st.file_uploader(
-        "Choose an audio file",
-        type=['wav', 'mp3', 'm4a', 'flac'],
-        help="Upload spoken audio for automated CEFR assessment"
+        "Upload spoken English audio",
+        type=["wav", "mp3", "m4a", "flac"],
+        help="Supported formats: WAV, MP3, M4A, FLAC",
     )
-    
+
     if uploaded_file is None:
+        st.session_state.pop("last_analysis", None)
+        st.session_state.pop("last_analysis_key", None)
         render_empty_state()
         return
 
-    st.info(f"📁 **Selected Audio:** {uploaded_file.name} ({uploaded_file.size / 1024:.1f} KB)")
-    
-    if st.button("Start Assessment", type="primary"):
-        temp_audio_path = None
-        progress_bar = st.progress(0)
-        status_text = st.empty()
-        
-        try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(uploaded_file.name)[1]) as tmp_file:
-                tmp_file.write(uploaded_file.getvalue())
-                temp_audio_path = tmp_file.name
-                
-            with st.spinner("Processing speech sample..."):
-                # 0. Lazy initialize cached models (cached in RAM after first execution)
-                status_text.text("Initializing assessment models...")
-                progress_bar.progress(10)
-                whisper_model = get_whisper_model()
-                if whisper_model is None:
-                    st.error("❌ Failed to initialize Whisper speech-to-text model. Please ensure torch and whisper are installed.")
-                    return
-                    
-                sbert = get_sbert_model()
-                cefr_df, idioms_english, cefr_dict = get_cached_reference_data()
-                loaded_models, _ = get_cached_prediction_models()
-                get_cached_stopwords()
-                
-                # 1. Audio transcription & single audio load
-                status_text.text("Transcribing speech with Whisper...")
-                progress_bar.progress(25)
-                result, original_text, duration, mfcc_sim, audio_data = process_audio_file(temp_audio_path, whisper_model)
-                
-                if result is None or not original_text.strip():
-                    st.error("❌ No clear speech detected in the audio file. Please re-record and try again.")
-                    return
-                
-                # 2. Acoustic & prosodic extraction (Reuses preloaded audio_data tuple: NO redundant disk reloads!)
-                status_text.text("Extracting acoustic and prosodic features...")
-                progress_bar.progress(45)
-                audio_input = audio_data if audio_data is not None else temp_audio_path
-                pause_freq = count_long_pauses_from_audio(audio_input)
-                pitch_range = get_pitch_range(audio_input)
-                articulation = get_articulation_rate(result)
-                mlr = calculate_mlr(result)
-                prosody = analyze_prosody_simple(audio_input)
-                
-                # 3. Linguistic & NLP extraction (Using O(1) cefr_dict lookup)
-                status_text.text("Analyzing vocabulary, grammar, and fluency...")
-                progress_bar.progress(70)
-                coherence = compute_semantic_coherence(original_text, sbert)
-                token_count, type_count, ttr = calculate_ttr(original_text)
-                wpm, wps, total_words = speech_rate(original_text, duration)
-                flu = linking_discourse_filled_counts(original_text)
-                sim = calculate_bert_topic_similarity(original_text, ref_topic, sbert)
-                acc, err_count, _ = grammar_accuracy_textblob(original_text)
-                found_idioms = find_idioms_in_text(original_text, idioms_english)
-                word_levels = map_words_to_cefr(original_text, cefr_dict)
-                cefr_counts = count_cefr_distribution(word_levels)
-                bundles = count_all_lexical_bundles(original_text)
-                syn_count, syn_pairs = count_synonym_variations(original_text)
-                avg_depth, max_depth = get_avg_and_max_tree_depth_simple(original_text)
-                
-                # 4. Feature dictionary compilation
-                status_text.text("Compiling 46 features...")
-                progress_bar.progress(85)
-                data = build_comprehensive_feature_dict(
-                    uploaded_file, original_text, duration, mfcc_sim, coherence,
-                    pause_freq, token_count, type_count, ttr, pitch_range,
-                    articulation, mlr, prosody, wpm, wps, total_words, flu,
-                    sim, err_count, found_idioms, cefr_counts, bundles,
-                    syn_count, avg_depth, max_depth
-                )
-                
-                # 5. Model prediction
-                status_text.text("Predicting subconstructs and CEFR score...")
-                progress_bar.progress(95)
-                if loaded_models:
-                    predictions, final_feature_array = predict_all_subconstructs_and_cefr(data, loaded_models)
-                else:
-                    predictions = {name: 0 for name in list(SUBCONSTRUCTS.keys()) + ["CEFR"]}
-                    final_feature_array = np.zeros(46)
-                    
-                progress_bar.progress(100)
-                status_text.empty()
-                progress_bar.empty()
-                
-                # 6. Render results
-                render_analysis_results(
-                    data, predictions, final_feature_array,
-                    loaded_models, uploaded_file, ref_topic
-                )
-                
-        except Exception as e:
-            st.error(f"❌ Error during assessment: {e}")
-        finally:
-            if temp_audio_path and os.path.exists(temp_audio_path):
-                try:
-                    os.unlink(temp_audio_path)
-                except Exception:
-                    pass
+    st.audio(uploaded_file)
+    st.caption(f"{uploaded_file.name} · {uploaded_file.size / 1024:.1f} KB")
+
+    cache_key = (uploaded_file.name, uploaded_file.size, ref_topic)
+    if st.button("Analyze speech", type="primary"):
+        result = run_assessment(uploaded_file, ref_topic)
+        if result is not None:
+            st.session_state["last_analysis"] = result
+            st.session_state["last_analysis_key"] = cache_key
+
+    # Keep results visible across Streamlit reruns (tab clicks, CSV downloads)
+    if (
+        "last_analysis" in st.session_state
+        and st.session_state.get("last_analysis_key") == cache_key
+    ):
+        saved = st.session_state["last_analysis"]
+        render_analysis_results(
+            saved["data"],
+            saved["predictions"],
+            saved["final_feature_array"],
+            saved["has_models"],
+            saved["file_name"],
+            saved["ref_topic"],
+        )
+
 
 if __name__ == "__main__":
     main()

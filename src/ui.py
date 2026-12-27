@@ -1,288 +1,485 @@
-import streamlit as st
-import pandas as pd
+from html import escape
 import numpy as np
+import pandas as pd
+import streamlit as st
 
-from src.constants import (
-    CEFR_MAPPING,
-    NUMERICAL_FEATURES_ORDER,
-    SUBCONSTRUCTS
-)
+from src.constants import CEFR_MAPPING, NUMERICAL_FEATURES_ORDER, SUBCONSTRUCTS
+
+MINIMAL_CSS = """
+<style>
+.block-container {
+    max-width: 960px;
+    padding-top: clamp(1.25rem, 3vw, 2.5rem);
+    padding-bottom: 3rem;
+}
+
+.ispeak-header {
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    margin-bottom: 1.75rem;
+}
+
+.ispeak-title {
+    font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    margin: 0;
+    color: var(--text-color);
+}
+
+.ispeak-subtitle {
+    margin: 0.45rem 0 0 0;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--text-color) 76%, var(--background-color));
+}
+
+.ispeak-prompt {
+    border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    background: var(--secondary-background-color);
+    margin-bottom: 1.25rem;
+}
+
+.ispeak-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--text-color) 72%, var(--background-color));
+    margin-bottom: 0.4rem;
+}
+
+.ispeak-prompt p {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    color: var(--text-color);
+}
+
+.ispeak-verdict {
+    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border-radius: 12px;
+    padding: clamp(1.15rem, 2.8vw, 1.65rem);
+    background: var(--secondary-background-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin: 0.75rem 0 1.5rem 0;
+}
+
+.ispeak-cefr {
+    font-size: clamp(2.5rem, 5vw, 3.25rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: #168C8C;
+    font-variant-numeric: tabular-nums;
+}
+
+.ispeak-verdict-meta {
+    font-size: 0.88rem;
+    color: color-mix(in srgb, var(--text-color) 76%, var(--background-color));
+    margin-top: 0.35rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ispeak-verdict-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 1.75rem;
+}
+
+.ispeak-stat-value {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-color);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.ispeak-stat-label {
+    font-size: 0.78rem;
+    color: color-mix(in srgb, var(--text-color) 72%, var(--background-color));
+    margin-top: 0.2rem;
+}
+
+.ispeak-transcript {
+    font-size: 0.98rem;
+    line-height: 1.65;
+    max-width: 72ch;
+    color: var(--text-color);
+    padding: 0.9rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border-radius: 10px;
+    background: var(--background-color);
+}
+
+.ispeak-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.ispeak-tag {
+    font-size: 0.82rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    background: var(--secondary-background-color);
+    color: var(--text-color);
+}
+
+.ispeak-scope-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.9rem;
+    margin-top: 0.75rem;
+}
+
+.ispeak-scope-item {
+    border-top: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    padding-top: 0.65rem;
+}
+
+.ispeak-scope-item strong {
+    display: block;
+    font-size: 0.9rem;
+    color: var(--text-color);
+    margin-bottom: 0.2rem;
+}
+
+.ispeak-scope-item span {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: color-mix(in srgb, var(--text-color) 76%, var(--background-color));
+}
+
+[data-testid="stMetricValue"] {
+    font-variant-numeric: tabular-nums;
+}
+
+button[kind="primary"],
+button[kind="secondary"],
+[data-testid="stDownloadButton"] button {
+    min-height: 44px;
+    border-radius: 8px;
+}
+
+button:focus-visible,
+textarea:focus-visible,
+input:focus-visible,
+[role="tab"]:focus-visible {
+    outline: 2px solid var(--primary-color) !important;
+    outline-offset: 2px !important;
+}
+
+@media (max-width: 640px) {
+    .ispeak-verdict {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .ispeak-verdict-stats {
+        gap: 1rem 1.4rem;
+    }
+}
+</style>
+"""
+
+
+def _render_tags(title: str, items: list, limit: int = 10):
+    if not items:
+        return
+    pills = "".join(f'<span class="ispeak-tag">{escape(str(item))}</span>' for item in items[:limit])
+    st.markdown(f"**{title}**")
+    st.markdown(f'<div class="ispeak-tags">{pills}</div>', unsafe_allow_html=True)
+
+
+def _strip_status_icon(text: str) -> str:
+    return text.replace("✅ ", "").replace("⚠️ ", "").replace("❌ ", "").strip()
+
 
 def render_header():
-    """Render top page header"""
-    st.title("I-Speak Automated Speech Assessment")
-    st.markdown("---")
-
-def render_speech_prompt():
-    """Render responsive speech prompt banner"""
-    st.header("Speech Prompt")
-    st.info(
-        "📝 **Free Speech Topic:**\n\n"
-        "> \"Talk about the university course you enjoyed the most, describe one course you found difficult, "
-        "and explain whether you think universities should focus more on practical skills or theoretical knowledge.\""
+    """Inject minimal theme-safe stylesheet and render page header."""
+    st.markdown(MINIMAL_CSS, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="ispeak-header">
+            <h1 class="ispeak-title">I-Speak</h1>
+            <p class="ispeak-subtitle">Automated English speech assessment and CEFR proficiency scoring across seven subconstructs.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
+
+def render_speech_prompt():
+    """Render minimal speech prompt block."""
+    st.markdown(
+        """
+        <div class="ispeak-prompt">
+            <div class="ispeak-label">Speaking prompt</div>
+            <p>"Talk about the university course you enjoyed the most, describe one course you found difficult, and explain whether you think universities should focus more on practical skills or theoretical knowledge."</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_topic_settings(default_topic: str) -> str:
-    """Render in-page topic settings for mobile & desktop accessibility"""
-    with st.expander("⚙️ Topic & Analysis Settings", expanded=False):
+    """Single source of truth for topic settings (works cleanly on mobile and desktop)."""
+    with st.expander("Reference topic settings", expanded=False):
         ref_topic = st.text_area(
-            "Reference Topic for Similarity Analysis:",
+            "Reference topic for semantic similarity",
             value=default_topic,
-            height=90,
-            help="This topic is used to calculate semantic similarity with your speech transcript"
+            height=96,
+            help="Used to measure how closely the transcript matches the assigned prompt.",
         )
     return ref_topic
 
-def render_sidebar(ref_topic: str, model_status: list, has_models=True):
-    """Render sidebar configuration and model status"""
-    st.sidebar.header("🎛️ Configuration")
-    st.sidebar.text_area(
-        "Reference Topic (Desktop View):",
-        value=ref_topic,
-        height=100,
-        disabled=True,
-        help="Edit via 'Topic & Analysis Settings' in the main area"
-    )
-    
-    st.sidebar.subheader("📊 Model Status")
-    for status in model_status:
-        if "✅" in status:
-            st.sidebar.success(status)
-        elif "❌" in status:
-            st.sidebar.error(status)
-        else:
-            st.sidebar.warning(status)
-            
-    if not has_models:
-        st.sidebar.warning("⚠️ No prediction models detected in models/ directory.")
 
-    st.sidebar.subheader("🔧 Feature Configuration")
-    st.sidebar.info("39 numerical features + 7 subconstruct scores = 46 total features")
-    st.sidebar.text(f"Subconstructs: {len(SUBCONSTRUCTS)}")
-    st.sidebar.text(f"Numerical features: {len(NUMERICAL_FEATURES_ORDER)}")
+def render_sidebar(model_status: list, available_count: int, total_count: int):
+    """Render compact sidebar with model readiness and feature spec (no duplicate topic box)."""
+    st.sidebar.markdown("### System status")
+    st.sidebar.metric("Models ready", f"{available_count} / {total_count}")
+
+    with st.sidebar.expander("Model files", expanded=False):
+        for status in model_status:
+            st.sidebar.caption(_strip_status_icon(status))
+
+    if available_count == 0:
+        st.sidebar.warning("No prediction models found in models/. Only raw features will be returned.")
+
+    st.sidebar.divider()
+    st.sidebar.markdown("### Assessment spec")
+    st.sidebar.caption(
+        f"{len(NUMERICAL_FEATURES_ORDER)} numerical features + "
+        f"{len(SUBCONSTRUCTS)} subconstruct scores = "
+        f"{len(NUMERICAL_FEATURES_ORDER) + len(SUBCONSTRUCTS)} total features."
+    )
+    st.sidebar.caption("Audio formats: WAV, MP3, M4A, FLAC (max 50 MB).")
+
 
 def render_empty_state():
-    """Render guidance card before an audio file is uploaded"""
-    st.markdown("""
-    ### 🎙️ Audio Guidelines & Assessment Scope
-    - **Supported formats**: `.wav`, `.mp3`, `.m4a`, `.flac`
-    - **Optimal duration**: 30 to 120 seconds of continuous spoken English
-    - **Evaluated Subconstructs**:
-      - **Fluency**: Speed (WPM/WPS), pauses, run length (MLR)
-      - **Pronunciation & Prosody**: Articulation rate, pitch variation, vocal energy
-      - **Coherence & Topic Relevance**: Discourse markers, semantic flow, topic adherence
-      - **Complexity & Accuracy**: CEFR vocabulary levels, idioms, lexical bundles, grammar
-    """)
+    """Render concise guidance before an audio file is uploaded."""
+    st.markdown(
+        """
+        <div class="ispeak-scope-grid">
+            <div class="ispeak-scope-item">
+                <strong>Recommended audio</strong>
+                <span>30 to 120 seconds of clear spoken English in WAV, MP3, M4A, or FLAC.</span>
+            </div>
+            <div class="ispeak-scope-item">
+                <strong>Fluency &amp; delivery</strong>
+                <span>Speech rate, pauses, mean length of run, pitch variation, and energy.</span>
+            </div>
+            <div class="ispeak-scope-item">
+                <strong>Language &amp; structure</strong>
+                <span>Coherence, topic relevance, CEFR vocabulary, idioms, bundles, and grammar.</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-def render_analysis_results(data, predictions, final_feature_array, loaded_models, uploaded_file, ref_topic):
-    """Render full analytical results dashboard"""
-    st.header("📊 Analysis Results")
-    
-    # Transcript & duration
-    st.subheader("📝 Speech Transcript")
-    st.write(f"**Text:** {data['Transkrip']}")
-    st.caption(f"Audio Duration: {data['Durasi (s)']:.2f} seconds | File: `{uploaded_file.name}`")
-    
-    # 2-column layout for Prediction Table and Key Metrics
-    col1, col2 = st.columns([2, 1])
-    
-    with col1:
-        st.subheader("🎯 Prediction Scores")
-        if loaded_models:
-            pred_data = []
-            for subconstruct, score in predictions.items():
-                score_value = int(score) if isinstance(score, (int, float, np.integer, np.floating)) else 0
-                cefr_level = CEFR_MAPPING.get(score_value, "Unknown")
-                pred_data.append({
-                    'Subconstruct': subconstruct,
-                    'Score': score_value,
-                    'CEFR Level': cefr_level
-                })
-            
-            try:
-                pred_df = pd.DataFrame(pred_data)
-                st.dataframe(pred_df, use_container_width=True, hide_index=True)
-                
-                cefr_score = predictions.get("CEFR", 0)
-                if isinstance(cefr_score, (int, float, np.integer, np.floating)):
-                    cefr_level = CEFR_MAPPING.get(int(cefr_score), "Unknown")
-                    st.success(f"🎖️ **Final CEFR Assessment: {cefr_level}** (Score: {cefr_score})")
-                
-                # Chart numeric subconstruct scores
-                numeric_preds = {k: int(v) for k, v in predictions.items() if isinstance(v, (int, float, np.integer, np.floating))}
-                if numeric_preds:
-                    pred_chart_df = pd.DataFrame({
-                        'Subconstruct': list(numeric_preds.keys()),
-                        'Score': list(numeric_preds.values())
-                    })
-                    st.bar_chart(pred_chart_df.set_index('Subconstruct'))
-            except Exception as e:
-                st.error(f"Error rendering prediction scores: {e}")
-                st.json(predictions)
-        else:
-            st.info("Prediction models not loaded. Showing feature extraction values only.")
 
-    with col2:
-        st.subheader("📈 Key Metrics")
-        st.metric("Duration", f"{data['Durasi (s)']:.2f}s")
-        st.metric("Word Count", data['Total Words'])
-        st.metric("WPM", f"{data['WPM']:.1f}")
-        st.metric("Grammar Errors", data['Grammar Errors'])
-        st.metric("Topic Similarity", f"{data['Topic Similarity (%)']:.1f}%")
-        st.metric("MFCC Similarity", f"{data['MFCC (%)']:.1f}%")
+def render_analysis_results(data, predictions, final_feature_array, loaded_models, file_name, ref_topic):
+    """Render calm, scannable assessment results with progressive disclosure."""
+    cefr_raw = predictions.get("CEFR", 0)
+    cefr_score = int(cefr_raw) if isinstance(cefr_raw, (int, float, np.integer, np.floating)) else 0
+    cefr_label = CEFR_MAPPING.get(cefr_score, "N/A") if loaded_models else "N/A"
+    meta_line = f"Score {cefr_score} · {escape(file_name)}" if loaded_models else f"Feature extraction only · {escape(file_name)}"
 
-    # Feature array section
-    st.subheader("🔢 46-Feature Array")
-    try:
-        all_feature_names = NUMERICAL_FEATURES_ORDER + list(SUBCONSTRUCTS.keys())
-        if len(final_feature_array) < 46:
-            padded_array = np.pad(final_feature_array, (0, 46 - len(final_feature_array)), 'constant')
-        else:
-            padded_array = final_feature_array[:46]
-            
-        complete_feature_df = pd.DataFrame({
-            'No': range(1, 47),
-            'Feature Name': all_feature_names,
-            'Value': padded_array,
-            'Type': ['Numerical'] * 39 + ['Subconstruct'] * 7
-        })
-        
-        st.dataframe(complete_feature_df, use_container_width=True, hide_index=True)
-        st.caption(f"Showing all {len(complete_feature_df)} features: 39 Numerical Features + 7 Subconstruct Scores")
-        
-        csv_features = complete_feature_df.to_csv(index=False)
-        st.download_button(
-            label="📥 Download Feature Array (CSV)",
-            data=csv_features,
-            file_name=f"feature_array_{uploaded_file.name}_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
-            mime="text/csv"
-        )
-    except Exception as e:
-        st.error(f"Error displaying feature array: {e}")
+    st.markdown(
+        f"""
+        <div class="ispeak-verdict">
+            <div>
+                <div class="ispeak-label">Estimated CEFR level</div>
+                <div class="ispeak-cefr">{escape(cefr_label)}</div>
+                <div class="ispeak-verdict-meta">{meta_line}</div>
+            </div>
+            <div class="ispeak-verdict-stats">
+                <div>
+                    <div class="ispeak-stat-value">{data['Durasi (s)']:.1f}s</div>
+                    <div class="ispeak-stat-label">Duration</div>
+                </div>
+                <div>
+                    <div class="ispeak-stat-value">{data['Total Words']}</div>
+                    <div class="ispeak-stat-label">Words</div>
+                </div>
+                <div>
+                    <div class="ispeak-stat-value">{data['WPM']:.0f}</div>
+                    <div class="ispeak-stat-label">WPM</div>
+                </div>
+                <div>
+                    <div class="ispeak-stat-value">{data['Grammar Errors']}</div>
+                    <div class="ispeak-stat-label">Grammar flags</div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    # Detailed Subconstruct Tabs
-    st.subheader("🔍 Detailed Feature Analysis")
-    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-        "Fluency", "Pronunciation", "Prosody", "Coherence", 
-        "Relevance", "Complexity", "Accuracy"
-    ])
-    
+    if loaded_models:
+        st.subheader("Subconstruct scores")
+        sub_rows = []
+        for sub_name in SUBCONSTRUCTS:
+            val = predictions.get(sub_name, 0)
+            score_val = int(val) if isinstance(val, (int, float, np.integer, np.floating)) else 0
+            sub_rows.append(
+                {
+                    "Subconstruct": sub_name,
+                    "Score": score_val,
+                    "Level": CEFR_MAPPING.get(score_val, "Unknown"),
+                }
+            )
+
+        pred_df = pd.DataFrame(sub_rows)
+        col_table, col_chart = st.columns([1, 1.2], gap="large")
+        with col_table:
+            st.dataframe(pred_df, use_container_width=True, hide_index=True)
+        with col_chart:
+            st.bar_chart(pred_df.set_index("Subconstruct")[["Score"]], color="#168C8C")
+    else:
+        st.info("Prediction models are not loaded. Showing extracted features only.")
+
+    st.subheader("Transcript")
+    st.markdown(
+        f'<div class="ispeak-transcript">{escape(data["Transkrip"])}</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.subheader("Detailed analysis")
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
+        ["Fluency", "Pronunciation", "Prosody", "Coherence", "Relevance", "Complexity", "Accuracy"]
+    )
+
     flu = data.get("flu_details", {})
     bundles = data.get("bundles_details", {})
     cefr_counts = data.get("cefr_word_levels", {})
-    
+
     with tab1:
-        st.markdown("#### Fluency Indicators")
-        f_col1, f_col2, f_col3 = st.columns(3)
-        f_col1.metric("WPM", f"{data['WPM']:.1f}")
-        f_col2.metric("WPS", f"{data['WPS']:.2f}")
-        f_col3.metric("MLR (Mean Run)", f"{data['MLR']:.2f}")
-        
-        f_col4, f_col5 = st.columns(2)
-        f_col4.metric("Pause Frequency (>0.5s)", data['Pause Freq'])
-        f_col5.metric("Filled Pauses", data['Filled Pauses'])
-        
-        if flu.get('filled_pauses_found'):
-            st.write("**Detected Filled Pauses:**", ', '.join(f"`{p}`" for p in flu['filled_pauses_found'][:10]))
-        with st.expander("🛠️ View Raw Fluency Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Fluency"] if k in data})
+        c1, c2, c3 = st.columns(3)
+        c1.metric("WPM", f"{data['WPM']:.1f}")
+        c2.metric("WPS", f"{data['WPS']:.2f}")
+        c3.metric("Mean length of run", f"{data['MLR']:.2f}")
+        c4, c5 = st.columns(2)
+        c4.metric("Long pauses (>0.5s)", data["Pause Freq"])
+        c5.metric("Filled pauses", data["Filled Pauses"])
+        _render_tags("Detected filled pauses", flu.get("filled_pauses_found", []))
 
     with tab2:
-        st.markdown("#### Pronunciation Indicators")
-        p_col1, p_col2, p_col3 = st.columns(3)
-        p_col1.metric("Articulation Rate", f"{data['Articulation Rate']:.2f} w/s")
-        p_col2.metric("Pitch Range", f"{data['Pitch Range (Hz)']:.1f} Hz")
-        p_col3.metric("MFCC Acoustic Similarity", f"{data['MFCC (%)']:.1f}%")
-        with st.expander("🛠️ View Raw Pronunciation Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Pronunciation"] if k in data})
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Articulation rate", f"{data['Articulation Rate']:.2f} w/s")
+        c2.metric("Pitch range", f"{data['Pitch Range (Hz)']:.1f} Hz")
+        c3.metric("MFCC similarity", f"{data['MFCC (%)']:.1f}%")
 
     with tab3:
-        st.markdown("#### Prosody & Intonation Indicators")
-        pr_col1, pr_col2, pr_col3 = st.columns(3)
-        pr_col1.metric("Mean Pitch", f"{data['Mean Pitch']:.1f} Hz")
-        pr_col2.metric("Stdev Pitch", f"{data['Stdev Pitch']:.1f} Hz")
-        pr_col3.metric("Prominences Detected", data['Num Prominences'])
-        
-        pr_col4, pr_col5 = st.columns(2)
-        pr_col4.metric("Mean Energy (RMS)", f"{data['Mean Energy']:.4f}")
-        pr_col5.metric("Stdev Energy", f"{data['Stdev Energy']:.4f}")
-        with st.expander("🛠️ View Raw Prosody Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Prosody"] if k in data})
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Mean pitch", f"{data['Mean Pitch']:.1f} Hz")
+        c2.metric("Pitch std dev", f"{data['Stdev Pitch']:.1f} Hz")
+        c3.metric("Prominences", data["Num Prominences"])
+        c4, c5 = st.columns(2)
+        c4.metric("Mean energy (RMS)", f"{data['Mean Energy']:.4f}")
+        c5.metric("Energy std dev", f"{data['Stdev Energy']:.4f}")
 
     with tab4:
-        st.markdown("#### Coherence & Cohesion Indicators")
-        c_col1, c_col2, c_col3 = st.columns(3)
-        c_col1.metric("Semantic Coherence", f"{data['Semantic Coherence (%)']:.1f}%")
-        c_col2.metric("Linking Words", data['Linking Count'])
-        c_col3.metric("Discourse Markers", data['Discourse Count'])
-        
-        if flu.get('linking_words_found'):
-            st.write("**Linking Words Found:**", ', '.join(f"`{w}`" for w in flu['linking_words_found'][:10]))
-        if flu.get('discourse_markers_found'):
-            st.write("**Discourse Markers Found:**", ', '.join(f"`{m}`" for m in flu['discourse_markers_found'][:10]))
-        with st.expander("🛠️ View Raw Coherence Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Coherence and Cohesion"] if k in data})
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Semantic coherence", f"{data['Semantic Coherence (%)']:.1f}%")
+        c2.metric("Linking words", data["Linking Count"])
+        c3.metric("Discourse markers", data["Discourse Count"])
+        _render_tags("Linking words found", flu.get("linking_words_found", []))
+        _render_tags("Discourse markers found", flu.get("discourse_markers_found", []))
 
     with tab5:
-        st.markdown("#### Topic Relevance")
-        st.metric("Topic Semantic Similarity", f"{data['Topic Similarity (%)']:.1f}%")
-        st.info(f"**Evaluated Against Reference Topic:**\n\n> {ref_topic}")
-        with st.expander("🛠️ View Raw Topic Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Topic Relevance"] if k in data})
+        st.metric("Topic similarity", f"{data['Topic Similarity (%)']:.1f}%")
+        st.caption(f"Reference topic: {ref_topic}")
 
     with tab6:
-        st.markdown("#### Linguistic Complexity Indicators")
-        cx_col1, cx_col2, cx_col3 = st.columns(3)
-        cx_col1.metric("Type-Token Ratio (TTR)", f"{data['TTR']:.2f}")
-        cx_col2.metric("Tokens / Types", f"{data['Token Count']} / {data['Type Count']}")
-        cx_col3.metric("Idioms Discovered", data['Idioms Found'])
-        
-        cx_col4, cx_col5, cx_col6 = st.columns(3)
-        cx_col4.metric("Bigram Bundles", data['Bigram Count'])
-        cx_col5.metric("Trigram Bundles", data['Trigram Count'])
-        cx_col6.metric("Fourgram Bundles", data['Fourgram Count'])
-        
-        st.caption(f"Syntactic Complexity Proxy: Avg Depth {data['Avg Tree Depth']:.2f} | Max Depth {data['Max Tree Depth']:.2f}")
-        
-        cefr_levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'UNKNOWN']
-        cefr_chart_data = pd.DataFrame({
-            'CEFR Level': cefr_levels,
-            'Word Count': [cefr_counts.get(level, 0) for level in cefr_levels]
-        })
-        if cefr_chart_data['Word Count'].sum() > 0:
-            st.write("**CEFR Word Distribution:**")
-            st.bar_chart(cefr_chart_data.set_index('CEFR Level'))
-            
-        found_idioms = data.get("found_idioms_list", [])
-        if found_idioms:
-            st.write("**Idioms Found:**", ', '.join(f"`{i}`" for i in found_idioms[:5]))
-        if bundles.get('bigram_matches'):
-            st.write("**Key Bigrams:**", ', '.join(f"`{b}`" for b in bundles['bigram_matches'][:5]))
-        with st.expander("🛠️ View Raw Complexity Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Complexity"] if k in data})
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Type-token ratio", f"{data['TTR']:.2f}")
+        c2.metric("Tokens / Types", f"{data['Token Count']} / {data['Type Count']}")
+        c3.metric("Idioms found", data["Idioms Found"])
+        c4, c5, c6 = st.columns(3)
+        c4.metric("Bigram bundles", data["Bigram Count"])
+        c5.metric("Trigram bundles", data["Trigram Count"])
+        c6.metric("Fourgram bundles", data["Fourgram Count"])
+        st.caption(
+            f"Syntactic depth proxy: avg {data['Avg Tree Depth']:.2f}, max {data['Max Tree Depth']:.2f}"
+        )
+
+        cefr_levels = ["A1", "A2", "B1", "B2", "C1", "C2", "UNKNOWN"]
+        cefr_chart_data = pd.DataFrame(
+            {
+                "CEFR Level": cefr_levels,
+                "Word Count": [cefr_counts.get(level, 0) for level in cefr_levels],
+            }
+        )
+        if cefr_chart_data["Word Count"].sum() > 0:
+            st.caption("Vocabulary distribution by CEFR level")
+            st.bar_chart(cefr_chart_data.set_index("CEFR Level"), color="#168C8C")
+
+        _render_tags("Idioms found", data.get("found_idioms_list", []), limit=5)
+        _render_tags("Key bigrams", bundles.get("bigram_matches", []), limit=5)
 
     with tab7:
-        st.markdown("#### Grammatical Accuracy")
-        acc_col1, acc_col2 = st.columns(2)
-        acc_score = ((data['Total Words'] - data['Grammar Errors']) / data['Total Words'] * 100.0) if data['Total Words'] > 0 else 0.0
-        acc_col1.metric("Grammar Accuracy", f"{acc_score:.1f}%")
-        acc_col2.metric("Estimated Grammar Errors", data['Grammar Errors'])
-        with st.expander("🛠️ View Raw Accuracy Data"):
-            st.json({k: data[k] for k in SUBCONSTRUCTS["Accuracy"] if k in data})
+        c1, c2 = st.columns(2)
+        acc_score = (
+            ((data["Total Words"] - data["Grammar Errors"]) / data["Total Words"] * 100.0)
+            if data["Total Words"] > 0
+            else 0.0
+        )
+        c1.metric("Estimated accuracy", f"{acc_score:.1f}%")
+        c2.metric("Estimated errors", data["Grammar Errors"])
 
-    # Download complete results CSV
-    st.subheader("💾 Download Results")
-    if loaded_models:
-        full_results = {**data, **predictions}
-        full_results["final_feature_array"] = final_feature_array.tolist()
-    else:
-        full_results = data
-        
-    results_df = pd.DataFrame([full_results])
-    csv_data = results_df.to_csv(index=False)
-    st.download_button(
-        label="📥 Download Complete Results (CSV)",
-        data=csv_data,
-        file_name=f"speech_analysis_{uploaded_file.name}_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
-        mime="text/csv"
+    st.divider()
+
+    # Export & progressive disclosure for the full 46-feature vector
+    all_feature_names = NUMERICAL_FEATURES_ORDER + list(SUBCONSTRUCTS.keys())
+    padded_array = (
+        np.pad(final_feature_array, (0, 46 - len(final_feature_array)), "constant")
+        if len(final_feature_array) < 46
+        else final_feature_array[:46]
     )
+    complete_feature_df = pd.DataFrame(
+        {
+            "No": range(1, 47),
+            "Feature Name": all_feature_names,
+            "Value": padded_array,
+            "Type": ["Numerical"] * 39 + ["Subconstruct"] * 7,
+        }
+    )
+
+    timestamp = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
+    full_results = (
+        {**data, **predictions, "final_feature_array": final_feature_array.tolist()}
+        if loaded_models
+        else data
+    )
+    csv_complete = pd.DataFrame([full_results]).to_csv(index=False)
+    csv_features = complete_feature_df.to_csv(index=False)
+
+    dl1, dl2 = st.columns(2)
+    dl1.download_button(
+        label="Download full report (CSV)",
+        data=csv_complete,
+        file_name=f"speech_analysis_{file_name}_{timestamp}.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+    dl2.download_button(
+        label="Download 46 features (CSV)",
+        data=csv_features,
+        file_name=f"feature_array_{file_name}_{timestamp}.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+
+    with st.expander("View all 46 extracted features", expanded=False):
+        st.dataframe(complete_feature_df, use_container_width=True, hide_index=True)

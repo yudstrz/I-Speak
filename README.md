@@ -1,117 +1,109 @@
-# I-Speak: Automated Speech Assessment System 🎙️
+# I-Speak: Automated Speech Assessment
 
-An automated speech scoring and CEFR proficiency classification system built with **Streamlit**, **OpenAI Whisper**, **Librosa**, and **Scikit-Learn Random Forest models**.
+I-Speak is a Streamlit application that transcribes spoken English audio, extracts 39 acoustic and linguistic features, scores seven speaking subconstructs, and estimates an overall CEFR proficiency level (A1 to C2).
 
----
+## Overview
 
-## 🌟 Key Features
+- **Speech Transcription**: Uses OpenAI Whisper (`tiny`, CPU) to transcribe uploaded English audio.
+- **Subconstruct Scoring**: Random Forest models predict seven subconstructs:
+  - **Fluency**: WPM, WPS, mean length of run (MLR), long pauses, and filled pauses.
+  - **Pronunciation**: Articulation rate, pitch range, and MFCC similarity against synthetic speech.
+  - **Prosody**: Pitch mean/std dev, RMS energy contours, and vocal prominences.
+  - **Coherence and Cohesion**: Adjacent-sentence semantic coherence, linking words, and discourse markers.
+  - **Topic Relevance**: Sentence-transformer similarity against the reference prompt.
+  - **Complexity**: CEFR vocabulary distribution (A1 to C2), idioms, lexical bundles (n-grams), synonym variations, and syntactic depth proxy.
+  - **Accuracy**: Spelling/grammar error estimation via TextBlob.
+- **CEFR Classification**: Combines the seven subconstruct scores to predict an overall CEFR level (A1 to C2).
+- **Responsive UI**: Works with Streamlit light and dark themes, supports audio preview, preserves results across reruns, and exports CSV reports.
 
-- **End-to-End Speech Analysis**: Transcribes user speech audio and extracts 39 numerical acoustic, prosodic, and linguistic features.
-- **7 Subconstruct Predictions**:
-  - **Fluency**: Speech rate (WPM, WPS), long pause frequencies, Mean Length of Run (MLR).
-  - **Pronunciation**: Articulation rate, pitch range, MFCC acoustic similarity.
-  - **Prosody**: Mean pitch, energy contours (RMS), vocal prominences.
-  - **Coherence & Cohesion**: Sentence-level semantic coherence, linking words, discourse markers.
-  - **Topic Relevance**: SBERT cosine similarity against a configurable reference topic.
-  - **Complexity**: CEFR vocabulary distribution (A1–C2), academic lexical bundles (n-grams), idioms, synonym variations, syntactic depth.
-  - **Accuracy**: Grammar error detection and accuracy percentage.
-- **CEFR Level Classification**: Predicts final Common European Framework of Reference level (A1 to C2).
-- **Responsive UI**: Optimized for both desktop and mobile viewports with theme support (Light & Dark modes).
-- **CSV Data Export**: Export the complete 46-feature array and detailed assessment reports for research and downstream analytics.
+## Project Structure
 
----
-
-## 📁 Project Architecture
-
-```
+```text
 I-Speak/
 ├── app.py                      # Primary Streamlit application entry point
-├── ispeak.py                   # Backward compatibility bridge (delegates to app.py)
-├── src/                        # Modular application source code
-│   ├── __init__.py             # Package descriptor
-│   ├── constants.py            # Feature orders, CEFR mapping, lexical bundle lexicons
-│   ├── audio_processing.py     # Whisper transcription, pitch, pauses, MLR, prosody
-│   ├── nlp_features.py         # SBERT embeddings, TTR, CEFR vocabulary, idioms, grammar
-│   ├── model_service.py        # Random Forest H5 model loader & 46-feature prediction
-│   └── ui.py                   # Responsive UI layout, metric cards, 46-feature table
-├── models/                     # Trained Random Forest classification models (.h5)
-│   ├── Accuracy_rf_classification.h5
-│   ├── CEFR_rf_classification.h5
-│   ├── Coherence_and_Cohesion_rf_classification.h5
-│   ├── Complexity_rf_classification.h5
-│   ├── Fluency_rf_classification.h5
-│   ├── Pronunciation_rf_classification.h5
-│   ├── Prosody_rf_classification.h5
-│   └── Topic_Relevance_rf_classification.h5
-├── data/                       # Reference corpora & linguistic lexicons (.csv)
-│   ├── English_CEFR_Words.csv
-│   └── idioms_english.csv
-├── .streamlit/
-│   └── config.toml             # Streamlit server & theme configuration
-├── .devcontainer/              # VS Code Dev Container settings
-├── Dockerfile                  # Production container definition
+├── ispeak.py                   # Compatibility bridge that delegates to app.py
+├── src/
+│   ├── __init__.py             # Package metadata
+│   ├── constants.py            # Paths, feature order, CEFR map, lexical lists
+│   ├── audio_processing.py     # Whisper transcription, pauses, pitch, prosody, MFCC
+│   ├── nlp_features.py         # SBERT coherence/topic, TTR, CEFR vocab, idioms, grammar
+│   ├── model_service.py        # HDF5 Random Forest model loader and inference pipeline
+│   └── ui.py                   # Minimalist Streamlit UI and CSV export
+├── models/                     # Pretrained Random Forest models (.h5)
+├── data/                       # Reference CEFR word list and idioms (.csv)
+├── .streamlit/config.toml      # Streamlit server and theme configuration
+├── .devcontainer/              # Dev container configuration
+├── Dockerfile                  # Container build configuration
+├── packages.txt                # System packages for Linux deployment
 ├── requirements.txt            # Python dependencies
-├── packages.txt                # Linux audio system packages (ffmpeg, libsndfile)
-├── CHANGELOG.md                # Version release notes
-└── LICENSE                     # Open source license
+├── CHANGELOG.md                # Release notes
+└── LICENSE                     # MIT License
 ```
 
----
+## Prerequisites
 
-## 🚀 Quickstart
-
-### 1. Prerequisites
-- **Python 3.9 - 3.11**
-- **FFmpeg** and **libsndfile** installed on your system:
+- **Python**: 3.9 to 3.12 (Docker image uses Python 3.9).
+- **System Libraries**: `ffmpeg` and `libsndfile1` (required for decoding audio formats such as `.mp3`, `.m4a`, and `.flac`).
   - **Ubuntu / Debian**: `sudo apt install ffmpeg libsndfile1`
   - **macOS**: `brew install ffmpeg libsndfile`
-  - **Windows**: Install via `winget install Gyan.FFmpeg` or chocolatey.
+  - **Windows**: `winget install Gyan.FFmpeg`
 
-### 2. Installation
+## Local Setup
+
 ```bash
-# Clone the repository
 git clone https://github.com/yudstrz/I-Speak.git
 cd I-Speak
 
-# Create a virtual environment
 python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
+# Windows (PowerShell)
+.\venv\Scripts\Activate.ps1
+# macOS / Linux
+source venv/bin/activate
 
-# Install dependencies
+# Recommended on CPU-only machines to avoid downloading large CUDA builds
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
 
-### 3. Run Application
+Run the app:
+
 ```bash
 streamlit run app.py
 ```
-Open your browser at `http://localhost:8501`.
 
----
+By default, Streamlit serves the app at `http://localhost:8501`.
 
-## 🐳 Running with Docker
-
-You can build and run the application in an isolated Docker container:
+## Docker
 
 ```bash
-# Build Docker image
 docker build -t ispeak:latest .
-
-# Run container on port 8501
 docker run -p 8501:8501 ispeak:latest
 ```
 
----
+## Feature Pipeline
 
-## 📊 Extracted Features (46 Total)
+The inference pipeline builds a 46-value feature array:
 
-The model pipeline evaluates 46 continuous and categorical dimensions:
-1. **Metadata (1–3)**: Sample code, Link, Transcript.
-2. **Numerical Acoustic & Linguistic Features (4–42)**: 39 extracted measurements across speech tempo, pauses, pitch variation, lexical richness, grammar, and n-grams.
-3. **Subconstruct Prediction Scores (43–49)**: Fluency, Pronunciation, Prosody, Coherence, Topic Relevance, Complexity, Accuracy.
-4. **Target (50)**: CEFR Assessment Level.
+1. **Numerical features (1 to 39)**: Acoustic, prosodic, fluency, lexical, coherence, topic relevance, and grammar measurements.
+2. **Subconstruct scores (40 to 46)**: Predictions from the seven Random Forest subconstruct models.
+3. **Final output**: Overall CEFR level predicted from the seven subconstruct scores.
 
----
+## Privacy and External Requests
 
-## 📄 License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- Uploaded audio files are written to a temporary file for processing and deleted immediately after analysis completes.
+- No audio files, transcripts, or results are stored permanently by the application.
+- **External network calls**:
+  - First run downloads the Whisper `tiny` weights, `sentence-transformers/all-MiniLM-L6-v2`, and NLTK data packages (`punkt`, `punkt_tab`, `stopwords`, `wordnet`) into local caches.
+  - MFCC pronunciation comparison sends up to the first 30 words of the transcript to Google Text-to-Speech (`gTTS`). If offline or blocked, MFCC similarity falls back to `0.0` and analysis still completes.
+- Do not commit personal recordings, generated `.csv` exports, or `.env` files to version control.
+
+## Known Limitations
+
+- Grammar error counts use `TextBlob.correct()`, which is a spelling-based heuristic and can be slow on long transcripts.
+- Syntactic tree depth is estimated with a lightweight heuristic rather than a full dependency parser.
+- Running Whisper, SentenceTransformers, and Librosa locally is CPU- and memory-intensive; audio clips between 30 and 120 seconds work best.
+- Pretrained `.h5` files in `models/` contain pickled scikit-learn estimators. Only load model files from sources you trust.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
