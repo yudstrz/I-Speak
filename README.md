@@ -93,8 +93,8 @@ The inference pipeline builds a 46-value feature array:
 
 After scoring, the app generates a concise summary and coaching feedback using this fallback chain:
 
-1. OpenAI Chat Completions (`OPENAI_API_KEY`, default model `gpt-4o-mini`)
-2. Gemini (`GEMINI_API_KEY`, default model `gemini-2.5-flash`)
+1. OpenAI Chat Completions (`OPENAI_API_KEY`: `OPENAI_MODEL` → `OPENAI_MODEL_PINNED` → `OPENAI_FALLBACK_MODEL`, skipping `auto`)
+2. Gemini (`GEMINI_API_KEY`: `GEMINI_MODEL` → `GEMINI_MODEL_PINNED` → `GEMINI_FALLBACK_MODEL`)
 3. Local rule-based summary derived directly from the extracted scores and metrics
 
 Copy `.env.example` to `.env` for local runs, or add the keys in **Streamlit Community Cloud → App Settings → Secrets**. Never commit `.env` or real API keys.

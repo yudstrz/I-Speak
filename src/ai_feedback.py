@@ -4,9 +4,26 @@ import requests
 
 from src.constants import BASE_DIR, CEFR_MAPPING, SUBCONSTRUCTS
 
-DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_OPENAI_MODEL = "auto"
+DEFAULT_OPENAI_MODEL_PINNED = "gpt-6.2-sol"
+DEFAULT_OPENAI_FALLBACK_MODEL = "gpt-6-luna"
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
+DEFAULT_GEMINI_MODEL_PINNED = "gemini-3.8-flash"
+DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-flash-lite-latest"
 REQUEST_TIMEOUT_S = 20
+
+
+def _unique_models(*names: str) -> list:
+    """Return ordered unique model names, skipping blanks and 'auto'."""
+    seen = set()
+    result = []
+    for raw in names:
+        name = str(raw).strip()
+        if not name or name.lower() == "auto" or name in seen:
+            continue
+        seen.add(name)
+        result.append(name)
+    return result
 
 
 def _load_dotenv_values() -> dict:
@@ -82,18 +99,18 @@ def _build_prompt(data: dict, predictions: dict, ref_topic: str) -> str:
 
 
 def _call_openai(prompt: str, api_key: str, model: str) -> str:
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_completion_tokens": 350,
+    }
     resp = requests.post(
         "https://api.openai.com/v1/chat/completions",
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        json={
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3,
-            "max_tokens": 350,
-        },
+        json=body,
         timeout=REQUEST_TIMEOUT_S,
     )
     resp.raise_for_status()
@@ -194,32 +211,43 @@ def _build_rule_based_feedback(data: dict, predictions: dict, has_models: bool) 
 def generate_ai_feedback(data: dict, predictions: dict, ref_topic: str, has_models: bool = True) -> dict:
     """
     Generate summary and coaching feedback with fallback chain:
-    OpenAI -> Gemini -> deterministic rule-based summary.
+    OpenAI (primary -> pinned -> fallback) -> Gemini (primary -> pinned -> fallback) -> rule-based summary.
     """
     dotenv_cache = _load_dotenv_values()
     prompt = _build_prompt(data, predictions, ref_topic)
 
     openai_key = _get_config("OPENAI_API_KEY", dotenv_cache)
-    openai_model = _get_config("OPENAI_MODEL", dotenv_cache, DEFAULT_OPENAI_MODEL)
+    openai_candidates = _unique_models(
+        _get_config("OPENAI_MODEL", dotenv_cache, DEFAULT_OPENAI_MODEL),
+        _get_config("OPENAI_MODEL_PINNED", dotenv_cache, DEFAULT_OPENAI_MODEL_PINNED),
+        _get_config("OPENAI_FALLBACK_MODEL", dotenv_cache, DEFAULT_OPENAI_FALLBACK_MODEL),
+    )
     gemini_key = _get_config("GEMINI_API_KEY", dotenv_cache)
-    gemini_model = _get_config("GEMINI_MODEL", dotenv_cache, DEFAULT_GEMINI_MODEL)
+    gemini_candidates = _unique_models(
+        _get_config("GEMINI_MODEL", dotenv_cache, DEFAULT_GEMINI_MODEL),
+        _get_config("GEMINI_MODEL_PINNED", dotenv_cache, DEFAULT_GEMINI_MODEL_PINNED),
+        _get_config("GEMINI_FALLBACK_MODEL", dotenv_cache, DEFAULT_GEMINI_FALLBACK_MODEL),
+    )
 
     errors = []
 
     if openai_key:
-        try:
-            text = _call_openai(prompt, openai_key, openai_model)
-            return {"text": text, "provider": f"OpenAI ({openai_model})", "note": ""}
-        except Exception as exc:
-            errors.append(f"OpenAI failed ({type(exc).__name__})")
+        for model in openai_candidates:
+            try:
+                text = _call_openai(prompt, openai_key, model)
+                note = f"Fallback after: {'; '.join(errors)}." if errors else ""
+                return {"text": text, "provider": f"OpenAI ({model})", "note": note}
+            except Exception as exc:
+                errors.append(f"OpenAI {model} ({type(exc).__name__})")
 
     if gemini_key:
-        try:
-            text = _call_gemini(prompt, gemini_key, gemini_model)
-            note = "Fallback from OpenAI. " if errors else ""
-            return {"text": text, "provider": f"Gemini ({gemini_model})", "note": note}
-        except Exception as exc:
-            errors.append(f"Gemini failed ({type(exc).__name__})")
+        for model in gemini_candidates:
+            try:
+                text = _call_gemini(prompt, gemini_key, model)
+                note = f"Fallback after: {'; '.join(errors)}." if errors else ""
+                return {"text": text, "provider": f"Gemini ({model})", "note": note}
+            except Exception as exc:
+                errors.append(f"Gemini {model} ({type(exc).__name__})")
 
     note = "Fallback to metrics summary (" + "; ".join(errors) + ")." if errors else "No AI API key configured."
     return {
